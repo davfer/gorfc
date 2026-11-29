@@ -46,6 +46,7 @@ Designed specifically to serve as the building blocks for modern **Identity Prov
 | **RFC 7636** <br> *(PKCE)* | [`rfc7636`](./rfc7636) | Proof Key for Code Exchange (`AuthorizationRequest`, `TokenRequest`, extendable `PKCE` verifier registry, `S256`/`plain`, `GenerateCodeVerifier`) | ✅ Implemented |
 | **RFC 8176** <br> *(Authentication Method Reference Values)* | [`rfc8176`](./rfc8176) | Registered AMR Constants (`pwd`, `mfa`, `otp`, `user`, `hwk`, etc.), IANA AMR Registry integration | ✅ Implemented |
 | **RFC 8707** <br> *(Resource Indicators for OAuth 2.0)* | [`rfc8707`](./rfc8707) | `Resources` (dual string/slice JSON handler), `AuthorizationRequest`, `TokenRequest`, `ErrInvalidTarget`, absolute-URI validators, extendable `Validator` | ✅ Implemented |
+| **RFC 8259** / **RFC 9101** / **RFC 9110** / **IANA** | [`iana`](./iana), [`rfc8259`](./rfc8259), [`rfc9101`](./rfc9101), [`rfc9110`](./rfc9110) | Standard HTTP Field Names (`rfc9110`), Media Types Registry (`iana`, `rfc8259`, `rfc9101`) | ✅ Implemented |
 | **draft-ietf-oauth-first-party-apps** <br> *(First-Party Applications)* | [`oauth/grant`](./oauth/grant) | `FirstPartyAppGrant`, `AuthorizationChallengeRequest`, `AuthorizationChallengeResponse`, `AuthorizationChallengeError`, `Challenger`, `ChallengeCodeCreator`, 256-bit `auth_session` generator | ✅ Implemented |
 | **RFC 9449** *(DPoP)* | `rfc9449` | Demonstration of Proof-of-Possession at the Application Layer | 🛠️ Planned |
 | **RFC 7662** *(Token Introspection)* | `rfc7662` | OAuth 2.0 Token Introspection Endpoint | 🛠️ Planned |
@@ -58,14 +59,20 @@ Designed specifically to serve as the building blocks for modern **Identity Prov
 
 ```
 gorfc/
+├── iana/      # IANA Registries: HTTP Field Names, Media Types & AMR registries
 ├── rfc6749/   # RFC 6749: OAuth 2.0 Authorization Framework models & ABNF validators
 ├── rfc7517/   # RFC 7517: JSON Web Key (JWK) & JWK Set (JWKS) structures
 ├── rfc7519/   # RFC 7519: JSON Web Token (JWT) claims, headers & claim constants
+├── rfc7636/   # RFC 7636: Proof Key for Code Exchange (PKCE) models & extendable verifier
+├── rfc8176/   # RFC 8176: Authentication Method Reference (AMR) values
+├── rfc8259/   # RFC 8259: JSON Media Type constants
+├── rfc8707/   # RFC 8707: Resource Indicators for OAuth 2.0 models & extendable validator
+├── rfc9101/   # RFC 9101: JWT-Secured Authorization Request (JAR) media types
+├── rfc9110/   # RFC 9110: HTTP Semantics header constants
 ├── oidc/      # OpenID Connect Core 1.0 & Discovery Metadata primitives
 ├── jwks/      # JWKS KeyProvider & HTTP Handler (application/jwk-set+json)
 ├── oauth/     # OAuth 2.0 server flow handlers & client authentication abstractions
-├── jwt/       # High-level JWT signature & validation helpers
-└── gauss/     # Standalone module (github.com/davfer/gauss): Adaptive identity & proof engine
+└── examples/  # Runnable end-to-end OIDC & OAuth 2.0 server examples
 ```
 
 ---
@@ -187,6 +194,11 @@ func main() {
 	fmt.Printf("Claim Issuer Key: %s -> Value: %s\n", rfc7519.ClaimIss, claims.Issuer)
 }
 ```
+
+### 5. Runnable End-to-End Server Examples (`examples/`)
+
+- **[`examples/oidc-server`](./examples/oidc-server)**: Full OpenID Connect 1.0 Provider with Discovery (`/.well-known/openid-configuration`), JWKS (`/jwks`), UserInfo (`/userinfo`), interactive HTML Login & Consent UI, and MongoDB persistence (with automatic in-memory fallback).
+- **[`examples/first-party-oauth`](./examples/first-party-oauth)**: Self-contained, zero-dependency OAuth 2.0 Authorization Server & Resource Server demonstrating First-Party Applications (`draft-ietf-oauth-first-party-apps-04` multi-step Password + OTP `/oauth2/challenge`), extendable PKCE (`rfc7636` with custom `S512` transform), Resource Indicators (`rfc8707` validation & audience downscoping), and AMR claims (`rfc8176`).
 
 ---
 

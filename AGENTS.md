@@ -64,9 +64,8 @@ gorfc/
 ├── oauth/token/     # OAuth 2.0 Token Endpoint: domain service (TokenService), HTTP adapter (TokenHandler), GrantHandler & interfaces
 ├── oauth/client/    # Decoupled Client interfaces, composition abstractions (PKCEClient, ScopedClient), DefaultClient & context helpers
 ├── oauth/identity/  # Decoupled Identity interface, SimpleIdentity & context helpers
-├── oauth/grant/     # Modular grant type handlers (authorization_code, refresh_token, client_credentials, password)
-├── jwt/             # High-level JWT signature, verification, and token parsing utilities
-└── gauss/           # Standalone module (github.com/davfer/gauss): Adaptive identity & proof engine
+├── oauth/grant/     # Modular grant type handlers (authorization_code, refresh_token, client_credentials, password, first_party)
+└── examples/        # Standalone runnable example servers (oidc-server, first-party-oauth)
 ```
 
 ### Package Details

@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"hash"
 	"strings"
+	"time"
 
 	"github.com/davfer/gorfc/oidc/identity"
+	"github.com/davfer/gorfc/rfc7518"
 )
 
 // IDTokenClaims represents the claims contained in an ID Token.
@@ -25,6 +27,8 @@ type IDTokenClaims struct {
 	ACR      string   `json:"acr,omitempty"`
 	AMR      []string `json:"amr,omitempty"`
 	AZP      string   `json:"azp,omitempty"`
+	AtHash   string   `json:"at_hash,omitempty"` // OpenID Connect Core 1.0, Section 3.1.3.6
+	CHash    string   `json:"c_hash,omitempty"`  // OpenID Connect Core 1.0, Section 3.3.2.11
 }
 
 // ComputeHash calculates at_hash or c_hash for an access_token or authorization code according to OIDC spec.
@@ -78,10 +82,13 @@ func (i *DefaultIDTokenIssuer) IssueIDToken(ctx context.Context, session identit
 		expiry = 3600
 	}
 
+	now := time.Now().UTC().Unix()
 	claims := IDTokenClaims{
 		Issuer:   i.Issuer,
 		Subject:  session.Subject(),
 		Audience: []string{clientID},
+		IssuedAt: now,
+		Expiry:   now + expiry,
 		Nonce:    nonce,
 		AuthTime: identity.GetAuthTime(session),
 		ACR:      identity.GetACR(session),
@@ -89,10 +96,15 @@ func (i *DefaultIDTokenIssuer) IssueIDToken(ctx context.Context, session identit
 	}
 
 	if accessToken != "" {
-		atHash, err := ComputeHash(accessToken, "RS256")
-		if err == nil {
+		if atHash, err := ComputeHash(accessToken, rfc7518.AlgRS256); err == nil && atHash != "" {
+			claims.AtHash = atHash
 			claims.AZP = clientID
-			_ = atHash
+		}
+	}
+	if code != "" {
+		if cHash, err := ComputeHash(code, rfc7518.AlgRS256); err == nil && cHash != "" {
+			claims.CHash = cHash
+			claims.AZP = clientID
 		}
 	}
 

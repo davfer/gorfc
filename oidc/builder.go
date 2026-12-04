@@ -8,6 +8,7 @@ import (
 	"github.com/davfer/gorfc/jwks"
 	oauthAuthz "github.com/davfer/gorfc/oauth/authorize"
 	"github.com/davfer/gorfc/oauth/grant"
+	"github.com/davfer/gorfc/oauth/revoke"
 	oauthToken "github.com/davfer/gorfc/oauth/token"
 	"github.com/davfer/gorfc/oidc/authorize"
 	"github.com/davfer/gorfc/oidc/identity"
@@ -15,6 +16,7 @@ import (
 	"github.com/davfer/gorfc/oidc/token"
 	"github.com/davfer/gorfc/oidc/userinfo"
 	"github.com/davfer/gorfc/rfc6749"
+	"github.com/davfer/gorfc/rfc7518"
 )
 
 // Builder constructs an OpenID Connect Provider instance with fluent configuration.
@@ -31,6 +33,8 @@ type Builder struct {
 	keyProvider        jwks.KeyProvider
 	tokenService       token.TokenService
 	clientAuth         oauthToken.ClientAuthenticator
+	revocationHandler  *revoke.RevocationHandler
+	metadataModifier   func(*ProviderMetadata)
 }
 
 // NewBuilder creates a new Builder instance.
@@ -110,6 +114,21 @@ func (b *Builder) SetTokenService(service token.TokenService, clientAuth oauthTo
 	return b
 }
 
+// SetRevocationHandler configures the RFC 7009 Token Revocation Endpoint handler
+// and automatically advertises revocation_endpoint in discovery metadata.
+func (b *Builder) SetRevocationHandler(handler *revoke.RevocationHandler) *Builder {
+	b.revocationHandler = handler
+	return b
+}
+
+// SetMetadataModifier registers a hook invoked on the generated ProviderMetadata before
+// constructing the DiscoveryHandler, allowing callers to customize supported grant types,
+// scopes, or extension endpoints (such as authorization_challenge_endpoint).
+func (b *Builder) SetMetadataModifier(fn func(*ProviderMetadata)) *Builder {
+	b.metadataModifier = fn
+	return b
+}
+
 type defaultErrorHandler struct{}
 
 func (d *defaultErrorHandler) WriteAuthorizationError(w http.ResponseWriter, r *http.Request, redirectURI string, errResp rfc6749.ErrorResponse) {
@@ -156,10 +175,10 @@ func (b *Builder) Build() (*Provider, error) {
 
 	metadata := ProviderMetadata{
 		Issuer:                b.issuer,
-		AuthorizationEndpoint: b.issuer + "/authorize",
-		TokenEndpoint:         b.issuer + "/token",
-		UserinfoEndpoint:      b.issuer + "/userinfo",
-		JwksURI:               b.issuer + "/jwks",
+		AuthorizationEndpoint: b.issuer + AuthorizePath,
+		TokenEndpoint:         b.issuer + TokenPath,
+		UserinfoEndpoint:      b.issuer + UserInfoPath,
+		JwksURI:               b.issuer + JWKSPath,
 		ResponseTypesSupported: []string{
 			authorize.ResponseTypeCode,
 			authorize.ResponseTypeIDToken,
@@ -170,7 +189,7 @@ func (b *Builder) Build() (*Provider, error) {
 		},
 		SubjectTypesSupported: []string{"public"},
 		IDTokenSigningAlgValuesSupported: []string{
-			"RS256",
+			rfc7518.AlgRS256,
 		},
 		ScopesSupported: []string{
 			authorize.ScopeOpenID,
@@ -180,19 +199,26 @@ func (b *Builder) Build() (*Provider, error) {
 			authorize.ScopePhone,
 		},
 	}
+	if b.revocationHandler != nil {
+		metadata.RevocationEndpoint = b.issuer + RevocationPath
+	}
+	if b.metadataModifier != nil {
+		b.metadataModifier(&metadata)
+	}
 
 	discHandler := NewDiscoveryHandler(func(ctx context.Context) (ProviderMetadata, error) {
 		return metadata, nil
 	}, nil)
 
 	return &Provider{
-		metadata:         metadata,
-		authorizeHandler: authzHandler,
-		tokenHandler:     tokHandler,
-		userInfoHandler:  uInfoHandler,
-		discoveryHandler: discHandler,
-		jwksHandler:      jwksHandler,
-		keyProvider:      b.keyProvider,
-		tokenService:     b.tokenService,
+		metadata:          metadata,
+		authorizeHandler:  authzHandler,
+		tokenHandler:      tokHandler,
+		revocationHandler: b.revocationHandler,
+		userInfoHandler:   uInfoHandler,
+		discoveryHandler:  discHandler,
+		jwksHandler:       jwksHandler,
+		keyProvider:       b.keyProvider,
+		tokenService:      b.tokenService,
 	}, nil
 }

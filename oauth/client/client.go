@@ -1,5 +1,7 @@
 package client
 
+import "strings"
+
 // Client represents the minimal base interface for an OAuth 2.0 client registered with the Authorization Server.
 type Client interface {
 	ClientID() string
@@ -112,4 +114,35 @@ func RequiresPKCE(c Client) bool {
 		return pClient.RequiresPKCE()
 	}
 	return false
+}
+
+// AllowedScopes returns the client's restricted scope list if it implements ScopedClient,
+// or nil if all scopes are permitted.
+func AllowedScopes(c Client) []string {
+	if sClient, ok := c.(ScopedClient); ok {
+		return sClient.Scopes()
+	}
+	return nil
+}
+
+// ValidateScopes checks whether every space-delimited scope token in requestedScope
+// is allowed for the client. If the client does not implement ScopedClient or Scopes()
+// is empty, all scopes are allowed by default.
+func ValidateScopes(c Client, requestedScope string) bool {
+	allowed := AllowedScopes(c)
+	if len(allowed) == 0 {
+		return true
+	}
+	allowedSet := make(map[string]struct{}, len(allowed))
+	for _, s := range allowed {
+		if t := strings.TrimSpace(s); t != "" {
+			allowedSet[t] = struct{}{}
+		}
+	}
+	for _, tok := range strings.Fields(requestedScope) {
+		if _, ok := allowedSet[tok]; !ok {
+			return false
+		}
+	}
+	return true
 }

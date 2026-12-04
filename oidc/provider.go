@@ -2,6 +2,7 @@ package oidc
 
 import (
 	"github.com/davfer/gorfc/jwks"
+	"github.com/davfer/gorfc/oauth/revoke"
 	"github.com/davfer/gorfc/oidc/authorize"
 	"github.com/davfer/gorfc/oidc/token"
 	"github.com/davfer/gorfc/oidc/userinfo"
@@ -10,14 +11,15 @@ import (
 // Provider represents a configured OpenID Connect 1.0 Provider facade.
 // Reference: OpenID Connect Discovery 1.0 & OpenID Connect Core 1.0
 type Provider struct {
-	metadata         ProviderMetadata
-	authorizeHandler *authorize.AuthorizeHandler
-	tokenHandler     *token.TokenHandler
-	userInfoHandler  *userinfo.UserInfoHandler
-	discoveryHandler *DiscoveryHandler
-	jwksHandler      *jwks.Handler
-	keyProvider      jwks.KeyProvider
-	tokenService     token.TokenService
+	metadata          ProviderMetadata
+	authorizeHandler  *authorize.AuthorizeHandler
+	tokenHandler      *token.TokenHandler
+	revocationHandler *revoke.RevocationHandler
+	userInfoHandler   *userinfo.UserInfoHandler
+	discoveryHandler  *DiscoveryHandler
+	jwksHandler       *jwks.Handler
+	keyProvider       jwks.KeyProvider
+	tokenService      token.TokenService
 }
 
 // Metadata returns the Provider's OpenID Provider Metadata.
@@ -33,6 +35,11 @@ func (p *Provider) AuthorizeHandler() *authorize.AuthorizeHandler {
 // TokenHandler returns the Token Endpoint HTTP handler.
 func (p *Provider) TokenHandler() *token.TokenHandler {
 	return p.tokenHandler
+}
+
+// RevocationHandler returns the RFC 7009 Token Revocation Endpoint HTTP handler, if configured.
+func (p *Provider) RevocationHandler() *revoke.RevocationHandler {
+	return p.revocationHandler
 }
 
 // UserInfoHandler returns the UserInfo Endpoint HTTP handler.

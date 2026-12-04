@@ -32,19 +32,23 @@ func (s *Server) registerRoutes() {
 	}
 
 	if s.provider.AuthorizeHandler() != nil {
-		s.mux.Handle("/authorize", s.provider.AuthorizeHandler())
+		s.mux.Handle(AuthorizePath, s.provider.AuthorizeHandler())
 	}
 
 	if s.provider.TokenHandler() != nil {
-		s.mux.Handle("/token", s.provider.TokenHandler())
+		s.mux.Handle(TokenPath, s.provider.TokenHandler())
+	}
+
+	if s.provider.RevocationHandler() != nil {
+		s.mux.Handle(RevocationPath, s.provider.RevocationHandler())
 	}
 
 	if s.provider.UserInfoHandler() != nil {
-		s.mux.Handle("/userinfo", s.provider.UserInfoHandler())
+		s.mux.Handle(UserInfoPath, s.provider.UserInfoHandler())
 	}
 
 	if s.provider.JWKSHandler() != nil {
-		s.mux.Handle("/jwks", s.provider.JWKSHandler())
+		s.mux.Handle(JWKSPath, s.provider.JWKSHandler())
 	}
 }
 

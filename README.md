@@ -37,9 +37,11 @@ Designed specifically to serve as the building blocks for modern **Identity Prov
 
 | Specification / Standard | Package | Key Components & Primitives | Status |
 |---|---|---|---|
-| **RFC 6749** <br> *(OAuth 2.0 Authorization Framework)* | [`rfc6749`](./rfc6749) | `AuthorizationRequest`, `TokenRequest`, `TokenResponse`, `ErrorResponse`, Grant Types, ABNF Validators (`isVSCHAR`, `isNQCHAR`, `isNQSCHAR`) | ✅ Implemented |
-| **RFC 7517** / **RFC 7518** <br> *(JSON Web Key & Algorithms)* | [`rfc7517`](./rfc7517) | `JWK`, `JWKS`, RSA Parameters (`n`, `e`, `d`, `p`, `q`, `dp`, `dq`, `qi`), EC Parameters (`crv`, `x`, `y`), OKP (Ed25519), Symmetric (`k`) | ✅ Implemented |
-| **RFC 7519** <br> *(JSON Web Token)* | [`rfc7519`](./rfc7519) | Registered `Claims`, `Header`, `Audience` (dual string/slice JSON handler), 70+ Standard Claim Constants (`claims.go`) | ✅ Implemented |
+| **RFC 6749** <br> *(OAuth 2.0 Authorization Framework)* | [`rfc6749`](./rfc6749) | `AuthorizationRequest`, `TokenRequest`, `TokenResponse`, `ErrorResponse`, Form Parameter Constants, `ValidateScopeSubset`, Grant Types, ABNF Validators (`isVSCHAR`, `isNQCHAR`, `isNQSCHAR`) | ✅ Implemented |
+| **RFC 7009** <br> *(OAuth 2.0 Token Revocation)* | [`rfc7009`](./rfc7009), [`oauth/revoke`](./oauth/revoke) | `RevocationRequest`, `ParseRevocationRequest`, `TokenTypeHint*`, `TokenRevoker`, `RevocationHandler` (200 OK idempotency, 503 persistence failures) | ✅ Implemented |
+| **RFC 7517** <br> *(JSON Web Key)* | [`rfc7517`](./rfc7517) | `JWK`, `JWKS`, `UseSig`/`UseEnc`, `KeyOp*`, `JWK.PublicKey()` (RSA & EC), RSA/EC/OKP/Symmetric Parameters | ✅ Implemented |
+| **RFC 7518** <br> *(JSON Web Algorithms)* | [`rfc7518`](./rfc7518) | JWS Algorithms (`RS256`–`RS512`, `ES256`–`ES512`, `HS256`–`HS512`, `PS256`–`PS512`, `none`), Key Types (`RSA`, `EC`, `oct`), EC Curves (`P-256`, `P-384`, `P-521`) | ✅ Implemented |
+| **RFC 7519** <br> *(JSON Web Token)* | [`rfc7519`](./rfc7519) | Registered `Claims`, `Header`, `Audience` (dual string/slice JSON handler), pure-stdlib JWS `Sign`/`ParseUnverified`/`Verify`/`VerifyAt`, 70+ Standard Claim Constants (`claims.go`) | ✅ Implemented |
 | **OpenID Connect Core 1.0** | [`oidc`](./oidc) | `IDTokenClaims`, `StandardClaims`, `AddressClaim`, Authentication Requests/Responses, Flow Determination | ✅ Implemented |
 | **OpenID Connect Discovery 1.0** | [`oidc`](./oidc) | `ProviderMetadata` (`/.well-known/openid-configuration`), `WebFingerResponse` (`/.well-known/webfinger`), Discovery HTTP Handler | ✅ Implemented |
 | **JWKS Publishing** | [`jwks`](./jwks) | `KeyProvider` interface, `MemoryProvider`, `KeyToJWK` safety converter (strips private keys), HTTP Handler (`application/jwk-set+json`) | ✅ Implemented |
@@ -50,7 +52,6 @@ Designed specifically to serve as the building blocks for modern **Identity Prov
 | **draft-ietf-oauth-first-party-apps** <br> *(First-Party Applications)* | [`oauth/grant`](./oauth/grant) | `FirstPartyAppGrant`, `AuthorizationChallengeRequest`, `AuthorizationChallengeResponse`, `AuthorizationChallengeError`, `Challenger`, `ChallengeCodeCreator`, 256-bit `auth_session` generator | ✅ Implemented |
 | **RFC 9449** *(DPoP)* | `rfc9449` | Demonstration of Proof-of-Possession at the Application Layer | 🛠️ Planned |
 | **RFC 7662** *(Token Introspection)* | `rfc7662` | OAuth 2.0 Token Introspection Endpoint | 🛠️ Planned |
-| **RFC 7009** *(Token Revocation)* | `rfc7009` | OAuth 2.0 Token Revocation Endpoint | 🛠️ Planned |
 | **RFC 8414** *(AS Metadata)* | `rfc8414` | OAuth 2.0 Authorization Server Metadata | 🛠️ Planned |
 
 ---
@@ -60,9 +61,11 @@ Designed specifically to serve as the building blocks for modern **Identity Prov
 ```
 gorfc/
 ├── iana/      # IANA Registries: HTTP Field Names, Media Types & AMR registries
-├── rfc6749/   # RFC 6749: OAuth 2.0 Authorization Framework models & ABNF validators
-├── rfc7517/   # RFC 7517: JSON Web Key (JWK) & JWK Set (JWKS) structures
-├── rfc7519/   # RFC 7519: JSON Web Token (JWT) claims, headers & claim constants
+├── rfc6749/   # RFC 6749: OAuth 2.0 Authorization Framework models, scope narrowing & ABNF validators
+├── rfc7009/   # RFC 7009: OAuth 2.0 Token Revocation request models, constants & parsers
+├── rfc7517/   # RFC 7517: JSON Web Key (JWK) & JWK Set (JWKS) structures & public key extraction
+├── rfc7518/   # RFC 7518: JSON Web Algorithms (JWA) JWS algorithms, key types & EC curves
+├── rfc7519/   # RFC 7519: JSON Web Token (JWT) claims, headers, JWS Sign/Verify & claim constants
 ├── rfc7636/   # RFC 7636: Proof Key for Code Exchange (PKCE) models & extendable verifier
 ├── rfc8176/   # RFC 8176: Authentication Method Reference (AMR) values
 ├── rfc8259/   # RFC 8259: JSON Media Type constants
@@ -71,7 +74,7 @@ gorfc/
 ├── rfc9110/   # RFC 9110: HTTP Semantics header constants
 ├── oidc/      # OpenID Connect Core 1.0 & Discovery Metadata primitives
 ├── jwks/      # JWKS KeyProvider & HTTP Handler (application/jwk-set+json)
-├── oauth/     # OAuth 2.0 server flow handlers & client authentication abstractions
+├── oauth/     # OAuth 2.0 server flow handlers (authorize, token, revoke, grant) & client abstractions
 └── examples/  # Runnable end-to-end OIDC & OAuth 2.0 server examples
 ```
 

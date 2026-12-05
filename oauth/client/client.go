@@ -14,8 +14,10 @@ type ScopedClient interface {
 	Scopes() []string
 }
 
-// RedirectURIClient is an optional composition interface for clients with restricted redirect URIs.
-// If a Client does not implement RedirectURIClient, all redirect URIs are permitted by default.
+// RedirectURIClient is a composition interface for clients with registered redirect URIs.
+// By default, StrictRedirectURIValidator requires a Client to implement RedirectURIClient
+// with a non-empty allowlist (failing closed). Callers can choose a different strategy via
+// RedirectURIValidator (e.g., RegexRedirectURIValidator or AllOpenRedirectURIValidator).
 type RedirectURIClient interface {
 	Client
 	RedirectURIs() []string
@@ -82,25 +84,6 @@ func ValidateGrantType(c Client, grantType string) bool {
 	}
 	for _, gt := range grantTypes {
 		if gt == grantType {
-			return true
-		}
-	}
-	return false
-}
-
-// ValidateRedirectURI checks if the redirect_uri is authorized for the client.
-// If client does not implement RedirectURIClient or RedirectURIs() is empty, all redirect URIs are allowed by default.
-func ValidateRedirectURI(c Client, redirectURI string) bool {
-	rClient, ok := c.(RedirectURIClient)
-	if !ok {
-		return true
-	}
-	uris := rClient.RedirectURIs()
-	if len(uris) == 0 {
-		return true
-	}
-	for _, u := range uris {
-		if u == redirectURI {
 			return true
 		}
 	}

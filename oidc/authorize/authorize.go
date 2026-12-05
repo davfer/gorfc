@@ -138,13 +138,14 @@ func GetFlow(responseType string) string {
 // AuthorizeHandler handles OpenID Connect 1.0 Authentication Requests.
 // Reference: OpenID Connect Core 1.0, Section 3.1.2
 type AuthorizeHandler struct {
-	clientStore        oauthAuthz.ClientStore
-	identityProvider   identity.IdentityProvider
-	idTokenIssuer      idtoken.IDTokenIssuer
-	codeCreator        grant.CodeCreator
-	interactionHandler oauthAuthz.HumanInteractionHandler
-	errHandler         oauthAuthz.ErrorHandler
-	nowFunc            func() time.Time
+	clientStore          oauthAuthz.ClientStore
+	identityProvider     identity.IdentityProvider
+	idTokenIssuer        idtoken.IDTokenIssuer
+	codeCreator          grant.CodeCreator
+	interactionHandler   oauthAuthz.HumanInteractionHandler
+	errHandler           oauthAuthz.ErrorHandler
+	redirectURIValidator client.RedirectURIValidator
+	nowFunc              func() time.Time
 }
 
 // NewAuthorizeHandler creates a new OIDC AuthorizeHandler.
@@ -165,6 +166,19 @@ func NewAuthorizeHandler(
 		errHandler:         errHandler,
 		nowFunc:            time.Now,
 	}
+}
+
+// SetRedirectURIValidator configures the RedirectURIValidator strategy used to validate redirect_uri parameters.
+// If nil or unset, client.DefaultRedirectURIValidator (client.StrictRedirectURIValidator) is used.
+func (h *AuthorizeHandler) SetRedirectURIValidator(validator client.RedirectURIValidator) {
+	h.redirectURIValidator = validator
+}
+
+func (h *AuthorizeHandler) validateRedirectURI(c client.Client, redirectURI string) bool {
+	if h.redirectURIValidator != nil {
+		return h.redirectURIValidator.ValidateRedirectURI(c, redirectURI)
+	}
+	return client.ValidateRedirectURI(c, redirectURI)
 }
 
 // ServeHTTP implements http.Handler for the OIDC Authorization Endpoint.
@@ -224,7 +238,7 @@ func (h *AuthorizeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !client.ValidateRedirectURI(c, req.RedirectURI) {
+	if !h.validateRedirectURI(c, req.RedirectURI) {
 		h.errHandler.WriteAuthorizationError(w, r, "", rfc6749.ErrorResponse{
 			Error: rfc6749.ErrInvalidRequest,
 			State: req.State,

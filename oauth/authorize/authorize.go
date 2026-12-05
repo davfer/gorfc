@@ -18,11 +18,12 @@ var ErrNeedsHumanInteraction = errors.New("oauth: human interaction required")
 // AuthorizeHandler handles OAuth 2.0 Authorization Endpoint requests.
 // It complies with RFC 6749 Section 4.1.1 and 4.2.1.
 type AuthorizeHandler struct {
-	clientStore        ClientStore
-	userDecider        UserConsentDecider
-	interactionHandler HumanInteractionHandler
-	errHandler         ErrorHandler
-	handlers           map[string]AuthorizeGrantHandler
+	clientStore          ClientStore
+	userDecider          UserConsentDecider
+	interactionHandler   HumanInteractionHandler
+	errHandler           ErrorHandler
+	redirectURIValidator client.RedirectURIValidator
+	handlers             map[string]AuthorizeGrantHandler
 }
 
 // NewAuthorizeHandler creates a new AuthorizeHandler with injected dependencies and response type handlers map.
@@ -46,6 +47,19 @@ func NewAuthorizeHandler(
 // SetHumanInteractionHandler sets the handler called when user authentication requires human interaction.
 func (h *AuthorizeHandler) SetHumanInteractionHandler(handler HumanInteractionHandler) {
 	h.interactionHandler = handler
+}
+
+// SetRedirectURIValidator configures the RedirectURIValidator strategy used to validate redirect_uri parameters.
+// If nil or unset, DefaultRedirectURIValidator (StrictRedirectURIValidator) is used.
+func (h *AuthorizeHandler) SetRedirectURIValidator(validator client.RedirectURIValidator) {
+	h.redirectURIValidator = validator
+}
+
+func (h *AuthorizeHandler) validateRedirectURI(c client.Client, redirectURI string) bool {
+	if h.redirectURIValidator != nil {
+		return h.redirectURIValidator.ValidateRedirectURI(c, redirectURI)
+	}
+	return client.ValidateRedirectURI(c, redirectURI)
 }
 
 // RegisterAuthorizeHandler registers or replaces a handler for a given response_type.
@@ -99,7 +113,7 @@ func (h *AuthorizeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !client.ValidateRedirectURI(c, req.RedirectURI) {
+	if !h.validateRedirectURI(c, req.RedirectURI) {
 		// If redirect URI is invalid, we MUST NOT redirect (RFC 6749 Section 4.1.2.1)
 		h.errHandler.WriteAuthorizationError(w, r, "", rfc6749.ErrorResponse{
 			Error: rfc6749.ErrInvalidRequest,

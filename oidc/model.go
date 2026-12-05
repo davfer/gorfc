@@ -89,24 +89,36 @@ func GetFlow(responseType string) string {
 
 const (
 	// DiscoveryPath is the well-known path for OpenID Provider configuration.
+	// Reference: OpenID Connect Discovery 1.0, Section 4
 	DiscoveryPath = "/.well-known/openid-configuration"
 
 	// WebFingerPath is the well-known path for WebFinger discovery.
+	// Reference: RFC 7033 & OpenID Connect Discovery 1.0, Section 2
 	WebFingerPath = "/.well-known/webfinger"
 
 	// IssuerRel is the relation type URI for OpenID Connect Issuer discovery.
+	// Reference: OpenID Connect Discovery 1.0, Section 2
 	IssuerRel = "http://openid.net/specs/connect/1.0/issuer"
+
+	// Standard default endpoint paths mounted by oidc.Server.
+	AuthorizePath  = "/authorize"
+	TokenPath      = "/token"
+	UserInfoPath   = "/userinfo"
+	JWKSPath       = "/jwks"
+	RevocationPath = "/revoke"
 )
 
 // ProviderMetadata represents the OpenID Provider Metadata.
-// Reference: OpenID Connect Discovery 1.0, Section 3
+// Reference: OpenID Connect Discovery 1.0, Section 3 & RFC 8414, Section 2
 type ProviderMetadata struct {
-	Issuer                                     string   `json:"issuer"`                 // REQUIRED
-	AuthorizationEndpoint                      string   `json:"authorization_endpoint"` // REQUIRED
-	TokenEndpoint                              string   `json:"token_endpoint,omitempty"`
-	UserinfoEndpoint                           string   `json:"userinfo_endpoint,omitempty"`
-	JwksURI                                    string   `json:"jwks_uri"` // REQUIRED
-	RegistrationEndpoint                       string   `json:"registration_endpoint,omitempty"`
+	Issuer                         string   `json:"issuer"`                 // REQUIRED
+	AuthorizationEndpoint          string   `json:"authorization_endpoint"` // REQUIRED
+	TokenEndpoint                  string   `json:"token_endpoint,omitempty"`
+	UserinfoEndpoint               string   `json:"userinfo_endpoint,omitempty"`
+	JwksURI                        string   `json:"jwks_uri"` // REQUIRED
+	RegistrationEndpoint           string   `json:"registration_endpoint,omitempty"`
+	RevocationEndpoint             string   `json:"revocation_endpoint,omitempty"`              // RFC 8414, Section 2 & RFC 7009
+	AuthorizationChallengeEndpoint string   `json:"authorization_challenge_endpoint,omitempty"` // draft-ietf-oauth-first-party-apps-04, Section 8
 	ScopesSupported                            []string `json:"scopes_supported,omitempty"`
 	ResponseTypesSupported                     []string `json:"response_types_supported"` // REQUIRED
 	ResponseModesSupported                     []string `json:"response_modes_supported,omitempty"`

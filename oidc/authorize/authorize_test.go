@@ -206,3 +206,38 @@ func TestAuthorizeHandler_CodeCreator_Invoked(t *testing.T) {
 		t.Errorf("expected code custom-generated-code-456, got %s", u.Query().Get("code"))
 	}
 }
+
+type mockIDTokenIssuer struct {
+	lastCode string
+}
+
+func (m *mockIDTokenIssuer) IssueIDToken(_ context.Context, _ identity.Session, _ string, _ string, _ string, code string) (string, error) {
+	m.lastCode = code
+	return "mock.id.token", nil
+}
+
+func TestAuthorizeHandler_HybridFlowPassesCodeToIDTokenIssuer(t *testing.T) {
+	c := &client.DefaultClient{
+		ID:                  "test-client",
+		AllowedRedirectURIs: []string{"https://app.example.com/callback"},
+	}
+	cs := &mockClientStore{client: c}
+	up := &mockIdentityProvider{session: &identity.DefaultSession{Sub: "user-123"}}
+	errH := &mockErrorHandler{}
+	codeCreator := &mockCodeCreator{createdCode: "hybrid-code-789"}
+	idTokenIssuer := &mockIDTokenIssuer{}
+
+	h := authorize.NewAuthorizeHandler(cs, up, idTokenIssuer, nil, codeCreator, errH)
+
+	req := httptest.NewRequest("GET", "/authorize?client_id=test-client&redirect_uri=https://app.example.com/callback&response_type=code%20id_token&scope=openid&nonce=n123&state=xyz123", nil)
+	w := httptest.NewRecorder()
+
+	h.ServeHTTP(w, req)
+
+	if w.Code != http.StatusFound {
+		t.Fatalf("expected HTTP 302 redirect, got %d", w.Code)
+	}
+	if idTokenIssuer.lastCode != "hybrid-code-789" {
+		t.Fatalf("expected IssueIDToken to receive code %q for c_hash binding, got %q", "hybrid-code-789", idTokenIssuer.lastCode)
+	}
+}

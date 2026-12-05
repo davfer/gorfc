@@ -200,6 +200,23 @@ func TestRefreshTokenGrant(t *testing.T) {
 		requireProtocolError(t, err, rfc6749.ErrInvalidRequest)
 	})
 
+	t.Run("Unauthorized Client For Refresh Grant", func(t *testing.T) {
+		tokenIssuer := &MockTokenIssuer{}
+		g := NewRefreshTokenGrant(tokenIssuer)
+		noRefreshClient := &client.DefaultClient{
+			ID:                "client-no-refresh",
+			AllowedGrantTypes: []string{rfc6749.GrantTypeAuthorizationCode},
+		}
+		noRefreshCtx := client.WithContext(context.Background(), noRefreshClient)
+
+		req := rfc6749.TokenRequest{
+			GrantType: rfc6749.GrantTypeRefreshToken,
+			Extra:     map[string]string{rfc6749.ParamRefreshToken: "refresh_123"},
+		}
+		_, err := g.HandleToken(noRefreshCtx, req)
+		requireProtocolError(t, err, rfc6749.ErrUnauthorizedClient)
+	})
+
 	t.Run("Successful Refresh", func(t *testing.T) {
 		tokenIssuer := &MockTokenIssuer{}
 		g := NewRefreshTokenGrant(tokenIssuer)

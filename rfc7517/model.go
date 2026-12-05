@@ -18,6 +18,31 @@ const (
 	ContentTypeJWKJSON = MediaTypeJWKJSON
 )
 
+// Public Key Use ("use") Parameter Values.
+// Reference: RFC 7517, Section 4.2 & IANA JSON Web Key Use Registry
+const (
+	// UseSig indicates the public key is intended for signature verification.
+	// Reference: RFC 7517, Section 4.2
+	UseSig = "sig"
+
+	// UseEnc indicates the public key is intended for encryption.
+	// Reference: RFC 7517, Section 4.2
+	UseEnc = "enc"
+)
+
+// Key Operations ("key_ops") Parameter Values.
+// Reference: RFC 7517, Section 4.3 & IANA JSON Web Key Operations Registry
+const (
+	KeyOpSign       = "sign"
+	KeyOpVerify     = "verify"
+	KeyOpEncrypt    = "encrypt"
+	KeyOpDecrypt    = "decrypt"
+	KeyOpWrapKey    = "wrapKey"
+	KeyOpUnwrapKey  = "unwrapKey"
+	KeyOpDeriveKey  = "deriveKey"
+	KeyOpDeriveBits = "deriveBits"
+)
+
 // JWKS represents a JSON Web Key Set (RFC 7517, Section 5).
 // It acts as a container for an array of JSON Web Keys.
 type JWKS struct {

@@ -24,9 +24,16 @@ func NewRefreshTokenGrant(tokenRefresher TokenRefresher) *RefreshTokenGrant {
 }
 
 // HandleToken processes a refresh_token token request.
+// Reference: RFC 6749, Section 6
 func (r *RefreshTokenGrant) HandleToken(ctx context.Context, req rfc6749.TokenRequest) (*rfc6749.TokenResponse, error) {
 	c, _ := client.FromContext(ctx)
-	refreshToken := req.Get("refresh_token")
+	if !client.ValidateGrantType(c, rfc6749.GrantTypeRefreshToken) {
+		return nil, rfc6749.ProtocolError{Response: rfc6749.ErrorResponse{
+			Error:            rfc6749.ErrUnauthorizedClient,
+			ErrorDescription: "client is not authorized to use refresh_token grant",
+		}}
+	}
+	refreshToken := req.Get(rfc6749.ParamRefreshToken)
 	if refreshToken == "" {
 		return nil, rfc6749.ProtocolError{Response: rfc6749.ErrorResponse{
 			Error: rfc6749.ErrInvalidRequest,

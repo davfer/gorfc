@@ -43,9 +43,11 @@ When operating within this codebase, AI agents (such as Antigravity, GitHub Copi
 ```
 gorfc/
 ├── iana/            # IANA Registries: Non-RFC IANA registries & Media Types Registry (RFC 6838)
-├── rfc6749/         # RFC 6749: OAuth 2.0 Authorization Framework models, grant types & ABNF validators
-├── rfc7517/         # RFC 7517: JSON Web Key (JWK) & JWK Set (JWKS) data structures & key parameters
-├── rfc7519/         # RFC 7519: JSON Web Token (JWT) claims set, JOSE headers & exhaustive claim dictionary
+├── rfc6749/         # RFC 6749: OAuth 2.0 Authorization Framework models, grant types, scope narrowing & ABNF validators
+├── rfc7009/         # RFC 7009: OAuth 2.0 Token Revocation request models, constants & parsers
+├── rfc7517/         # RFC 7517: JSON Web Key (JWK) & JWK Set (JWKS) data structures, key usage/ops & public key extraction
+├── rfc7518/         # RFC 7518: JSON Web Algorithms (JWA) JWS algorithms, key types & EC curves
+├── rfc7519/         # RFC 7519: JSON Web Token (JWT) claims set, JOSE headers, pure-stdlib JWS Sign/Verify & claim dictionary
 ├── rfc7636/         # RFC 7636: Proof Key for Code Exchange (PKCE) models, ABNF verifiers & extendable PKCE manager
 ├── rfc8176/         # RFC 8176: Authentication Method Reference (AMR) Values
 ├── rfc8259/         # RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format
@@ -62,6 +64,7 @@ gorfc/
 ├── oauth/           # High-level OAuth 2.0 server models & top-level facade
 ├── oauth/authorize/ # OAuth 2.0 Authorization Endpoint handler (AuthorizeHandler) & interfaces
 ├── oauth/token/     # OAuth 2.0 Token Endpoint: domain service (TokenService), HTTP adapter (TokenHandler), GrantHandler & interfaces
+├── oauth/revoke/    # RFC 7009 OAuth 2.0 Token Revocation Endpoint handler (RevocationHandler) & TokenRevoker interface
 ├── oauth/client/    # Decoupled Client interfaces, composition abstractions (PKCEClient, ScopedClient), DefaultClient & context helpers
 ├── oauth/identity/  # Decoupled Identity interface, SimpleIdentity & context helpers
 ├── oauth/grant/     # Modular grant type handlers (authorization_code, refresh_token, client_credentials, password, first_party)

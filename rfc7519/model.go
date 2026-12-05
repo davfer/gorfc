@@ -5,11 +5,15 @@ import (
 	"fmt"
 )
 
-// Media Types specified by RFC 7519.
+// Media Types and JOSE Header Type values specified by RFC 7519.
 const (
 	// MediaTypeJWT is the MIME media type for JSON Web Tokens.
 	// Reference: RFC 7519, Section 10.3
 	MediaTypeJWT = "application/jwt"
+
+	// HeaderTypJWT is the recommended "typ" JOSE Header Parameter value for JWTs.
+	// Reference: RFC 7519, Section 5.1
+	HeaderTypJWT = "JWT"
 )
 
 // ============================================================================

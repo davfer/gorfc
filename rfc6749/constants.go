@@ -50,3 +50,25 @@ const (
 	// Reference: RFC 6749, Section 5.1
 	PragmaNoCache = "no-cache"
 )
+
+// Standard OAuth 2.0 request and response parameter names.
+// Reference: RFC 6749, Sections 3.2, 4.1, 4.3, 5.1, 5.2, and 6
+const (
+	ParamResponseType     = "response_type"
+	ParamClientID         = "client_id"
+	ParamClientSecret     = "client_secret"
+	ParamRedirectURI      = "redirect_uri"
+	ParamScope            = "scope"
+	ParamState            = "state"
+	ParamCode             = "code"
+	ParamGrantType        = "grant_type"
+	ParamRefreshToken     = "refresh_token"
+	ParamUsername         = "username"
+	ParamPassword         = "password"
+	ParamAccessToken      = "access_token"
+	ParamTokenType        = "token_type"
+	ParamExpiresIn        = "expires_in"
+	ParamError            = "error"
+	ParamErrorDescription = "error_description"
+	ParamErrorURI         = "error_uri"
+)

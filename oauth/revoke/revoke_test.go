@@ -41,19 +41,21 @@ func TestRevocationHandler(t *testing.T) {
 	})
 
 	t.Run("Rejects unauthenticated client with 401", func(t *testing.T) {
-		h := NewRevocationHandler(nil, stubClientAuth{err: errors.New("internal db timeout")})
-		w := httptest.NewRecorder()
-		req := newPost(url.Values{rfc7009.ParamToken: {"abc"}})
-		req.Header.Set(rfc6749.HeaderAuthorization, "Basic dXNlcjpwYXNz")
-		h.ServeHTTP(w, req)
-		if w.Code != http.StatusUnauthorized {
-			t.Fatalf("expected 401, got %d", w.Code)
-		}
-		if w.Header().Get(rfc6749.HeaderWWWAuthenticate) == "" {
-			t.Fatalf("expected WWW-Authenticate header for Basic auth failure")
-		}
-		if strings.Contains(w.Body.String(), "internal db timeout") {
-			t.Fatalf("raw internal error should not be leaked in error_description: %s", w.Body.String())
+		for _, authHeader := range []string{"Basic dXNlcjpwYXNz", "basic dXNlcjpwYXNz", "BASIC dXNlcjpwYXNz"} {
+			h := NewRevocationHandler(nil, stubClientAuth{err: errors.New("internal db timeout")})
+			w := httptest.NewRecorder()
+			req := newPost(url.Values{rfc7009.ParamToken: {"abc"}})
+			req.Header.Set(rfc6749.HeaderAuthorization, authHeader)
+			h.ServeHTTP(w, req)
+			if w.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401 for %q, got %d", authHeader, w.Code)
+			}
+			if w.Header().Get(rfc6749.HeaderWWWAuthenticate) == "" {
+				t.Fatalf("expected WWW-Authenticate header for %q", authHeader)
+			}
+			if strings.Contains(w.Body.String(), "internal db timeout") {
+				t.Fatalf("raw internal error should not be leaked in error_description: %s", w.Body.String())
+			}
 		}
 	})
 

@@ -51,6 +51,36 @@ func TestParseRevocationRequest(t *testing.T) {
 		}
 	})
 
+	t.Run("Accepts case-insensitive Content-Type with charset parameter", func(t *testing.T) {
+		form := url.Values{ParamToken: {"tok-456"}}
+		req := httptest.NewRequest(http.MethodPost, "/revoke", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "Application/X-Www-Form-Urlencoded; charset=UTF-8")
+
+		parsed, err := ParseRevocationRequest(req)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if parsed.Token != "tok-456" {
+			t.Fatalf("unexpected token: %q", parsed.Token)
+		}
+	})
+
+	t.Run("Rejects duplicate token or token_type_hint parameters", func(t *testing.T) {
+		for _, body := range []string{
+			"token=tok-1&token=tok-2",
+			"token=tok-1&token_type_hint=access_token&token_type_hint=refresh_token",
+		} {
+			req := httptest.NewRequest(http.MethodPost, "/revoke", strings.NewReader(body))
+			req.Header.Set("Content-Type", rfc6749.ContentTypeFormUrlEncoded)
+
+			_, err := ParseRevocationRequest(req)
+			var protoErr rfc6749.ProtocolError
+			if !errors.As(err, &protoErr) || protoErr.Response.Error != rfc6749.ErrInvalidRequest {
+				t.Fatalf("expected invalid_request for body %q, got %v", body, err)
+			}
+		}
+	})
+
 	t.Run("Rejects token supplied only in URL query string", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/revoke?token=leaked-in-url", strings.NewReader(""))
 		req.Header.Set("Content-Type", rfc6749.ContentTypeFormUrlEncoded)

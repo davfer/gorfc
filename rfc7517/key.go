@@ -84,8 +84,9 @@ func (j JWK) ecPublicKey() (*ecdsa.PublicKey, error) {
 	if err != nil {
 		return nil, fmt.Errorf("rfc7517: invalid EC y coordinate encoding: %w", err)
 	}
+	// Reference: RFC 7518, Sections 6.2.1.2 & 6.2.1.3 (fixed-length octet strings matching curve size)
 	coordLen := (curve.Params().BitSize + 7) / 8
-	if len(xBytes) == 0 || len(xBytes) > coordLen || len(yBytes) == 0 || len(yBytes) > coordLen {
+	if len(xBytes) != coordLen || len(yBytes) != coordLen {
 		return nil, errors.New("rfc7517: invalid EC coordinate length")
 	}
 	pub := &ecdsa.PublicKey{

@@ -51,10 +51,12 @@ func TestValidateScopeSubset(t *testing.T) {
 	})
 
 	t.Run("Malformed scope returns invalid_scope", func(t *testing.T) {
-		_, err := ValidateScopeSubset("openid \"bad\"", "openid", nil)
-		var protoErr ProtocolError
-		if !errors.As(err, &protoErr) || protoErr.Response.Error != ErrInvalidScope {
-			t.Fatalf("expected invalid_scope ProtocolError, got %v", err)
+		for _, bad := range []string{`openid "bad"`, " openid", "openid ", "\topenid", "   ", "openid  profile"} {
+			_, err := ValidateScopeSubset(bad, "openid profile", nil)
+			var protoErr ProtocolError
+			if !errors.As(err, &protoErr) || protoErr.Response.Error != ErrInvalidScope {
+				t.Fatalf("expected invalid_scope ProtocolError for %q, got %v", bad, err)
+			}
 		}
 	})
 }

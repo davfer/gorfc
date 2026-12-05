@@ -62,7 +62,7 @@ func (h *RevocationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var err error
 		c, err = h.clientAuth.AuthenticateClient(r.Context(), r)
 		if err != nil || c == nil {
-			if strings.HasPrefix(r.Header.Get(rfc6749.HeaderAuthorization), "Basic ") {
+			if hasBasicAuthScheme(r.Header.Get(rfc6749.HeaderAuthorization)) {
 				w.Header().Set(rfc6749.HeaderWWWAuthenticate, `Basic realm="oauth"`)
 			}
 			writeErrorJSON(w, http.StatusUnauthorized, rfc6749.ErrorResponse{
@@ -111,6 +111,16 @@ func (h *RevocationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// Per RFC 7009 Section 2.2, respond with HTTP 200 OK.
 	w.WriteHeader(http.StatusOK)
+}
+
+// hasBasicAuthScheme checks whether an Authorization header uses the HTTP Basic
+// authentication scheme case-insensitively per RFC 9110 Section 11.1.
+func hasBasicAuthScheme(authHeader string) bool {
+	authHeader = strings.TrimSpace(authHeader)
+	if len(authHeader) < 5 || !strings.EqualFold(authHeader[:5], "Basic") {
+		return false
+	}
+	return len(authHeader) == 5 || authHeader[5] == ' ' || authHeader[5] == '\t'
 }
 
 func writeErrorJSON(w http.ResponseWriter, status int, errResp rfc6749.ErrorResponse) {

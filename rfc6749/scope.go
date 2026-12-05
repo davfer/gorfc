@@ -7,8 +7,8 @@ import (
 
 // ValidateScopeSubset enforces RFC 6749 Section 6 scope narrowing rules:
 // - If requestedScope is empty, it defaults to grantedScope.
-// - If requestedScope is provided, it MUST conform to RFC 6749 Section 3.3 ABNF syntax
-//   and MUST NOT include any scope token absent from grantedScope.
+// - If requestedScope is non-empty, it MUST conform strictly to RFC 6749 Section 3.3 ABNF syntax
+//   (without trimming) and MUST NOT include any scope token absent from grantedScope.
 // - If allowedScopes is non-empty, every resulting scope token MUST also be present in allowedScopes.
 // Returns the deduplicated, space-delimited effective scope string, or a ProtocolError(ErrInvalidScope).
 // Reference: RFC 6749, Section 3.3 & Section 6
@@ -29,7 +29,6 @@ func ValidateScopeSubset(requestedScope, grantedScope string, allowedScopes []st
 		}
 	}
 
-	requestedScope = strings.TrimSpace(requestedScope)
 	if requestedScope == "" {
 		seen := make(map[string]struct{}, len(grantedTokens))
 		deduped := make([]string, 0, len(grantedTokens))
@@ -57,7 +56,7 @@ func ValidateScopeSubset(requestedScope, grantedScope string, allowedScopes []st
 		}}
 	}
 
-	reqTokens := strings.Fields(requestedScope)
+	reqTokens := strings.Split(requestedScope, " ")
 	seen := make(map[string]struct{}, len(reqTokens))
 	validated := make([]string, 0, len(reqTokens))
 	for _, tok := range reqTokens {

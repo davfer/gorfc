@@ -90,6 +90,16 @@ func TestJWK_PublicKey_Errors(t *testing.T) {
 	one32[31] = 1
 	oneB64 := base64.RawURLEncoding.EncodeToString(one32)
 
+	// Valid P-256 point with short (non-padded) coordinate bytes must be rejected per RFC 7518
+	privP256, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("generate ec key: %v", err)
+	}
+	yBuf := make([]byte, 32)
+	privP256.Y.FillBytes(yBuf)
+	shortX := make([]byte, 31)
+	shortX[30] = 1
+
 	cases := []JWK{
 		{Kty: rfc7518.KeyTypeOct, K: "secret"},
 		{Kty: rfc7518.KeyTypeRSA, N: "abc"},
@@ -99,6 +109,7 @@ func TestJWK_PublicKey_Errors(t *testing.T) {
 		{Kty: rfc7518.KeyTypeEC, Crv: "P-999", X: "aa", Y: "bb"},
 		{Kty: rfc7518.KeyTypeEC, Crv: rfc7518.CurveP256, X: zeros32, Y: zeros32},
 		{Kty: rfc7518.KeyTypeEC, Crv: rfc7518.CurveP256, X: oneB64, Y: oneB64},
+		{Kty: rfc7518.KeyTypeEC, Crv: rfc7518.CurveP256, X: base64.RawURLEncoding.EncodeToString(shortX), Y: base64.RawURLEncoding.EncodeToString(yBuf)},
 	}
 	for _, j := range cases {
 		if _, err := j.PublicKey(); err == nil {

@@ -401,8 +401,9 @@ func (h *AuthorizeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// For Authorization Code flow or Hybrid flow with code
+	var codeVal string
 	if strings.Contains(req.ResponseType, ResponseTypeCode) {
-		codeVal := "oidc_auth_code_sample"
+		codeVal = "oidc_auth_code_sample"
 		if h.codeCreator != nil {
 			authReq := rfc6749.AuthorizationRequest{
 				ResponseType: req.ResponseType,
@@ -426,7 +427,7 @@ func (h *AuthorizeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// For Implicit or Hybrid flows with id_token
 	if strings.Contains(req.ResponseType, ResponseTypeIDToken) {
 		if h.idTokenIssuer != nil {
-			idToken, err := h.idTokenIssuer.IssueIDToken(r.Context(), session, req.ClientID, req.Nonce, "", "")
+			idToken, err := h.idTokenIssuer.IssueIDToken(r.Context(), session, req.ClientID, req.Nonce, "", codeVal)
 			if err == nil {
 				params.Set("id_token", idToken)
 			}

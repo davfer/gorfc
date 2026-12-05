@@ -1,6 +1,7 @@
 package rfc7009
 
 import (
+	"mime"
 	"net/http"
 	"strings"
 
@@ -49,11 +50,11 @@ type RevocationRequest struct {
 
 // ParseRevocationRequest parses an HTTP POST application/x-www-form-urlencoded revocation request.
 // Parameters are read strictly from the HTTP request entity-body (not URL query parameters)
-// per RFC 7009 Section 2.1.
+// and duplicate token/token_type_hint parameters are rejected per RFC 7009 Section 2.1 and RFC 6749 Section 3.2.
 // Reference: RFC 7009, Section 2.1
 func ParseRevocationRequest(r *http.Request) (RevocationRequest, error) {
-	contentType := r.Header.Get(rfc6749.HeaderContentType)
-	if !strings.HasPrefix(contentType, rfc6749.ContentTypeFormUrlEncoded) {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get(rfc6749.HeaderContentType))
+	if err != nil || mediaType != rfc6749.ContentTypeFormUrlEncoded {
 		return RevocationRequest{}, rfc6749.ProtocolError{Response: rfc6749.ErrorResponse{
 			Error:            rfc6749.ErrInvalidRequest,
 			ErrorDescription: "Content-Type must be " + rfc6749.ContentTypeFormUrlEncoded,
@@ -65,15 +66,39 @@ func ParseRevocationRequest(r *http.Request) (RevocationRequest, error) {
 			ErrorDescription: "failed to parse form body",
 		}}
 	}
-	token := r.PostFormValue(ParamToken)
+
+	tokens := r.PostForm[ParamToken]
+	if len(tokens) > 1 {
+		return RevocationRequest{}, rfc6749.ProtocolError{Response: rfc6749.ErrorResponse{
+			Error:            rfc6749.ErrInvalidRequest,
+			ErrorDescription: "duplicate token parameter",
+		}}
+	}
+	var token string
+	if len(tokens) == 1 {
+		token = tokens[0]
+	}
 	if strings.TrimSpace(token) == "" {
 		return RevocationRequest{}, rfc6749.ProtocolError{Response: rfc6749.ErrorResponse{
 			Error:            rfc6749.ErrInvalidRequest,
 			ErrorDescription: "token parameter is required",
 		}}
 	}
+
+	hints := r.PostForm[ParamTokenTypeHint]
+	if len(hints) > 1 {
+		return RevocationRequest{}, rfc6749.ProtocolError{Response: rfc6749.ErrorResponse{
+			Error:            rfc6749.ErrInvalidRequest,
+			ErrorDescription: "duplicate token_type_hint parameter",
+		}}
+	}
+	var hint string
+	if len(hints) == 1 {
+		hint = strings.TrimSpace(hints[0])
+	}
+
 	return RevocationRequest{
 		Token:         token,
-		TokenTypeHint: strings.TrimSpace(r.PostFormValue(ParamTokenTypeHint)),
+		TokenTypeHint: hint,
 	}, nil
 }

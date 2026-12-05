@@ -1,6 +1,7 @@
 package rfc7519
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -13,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"hash"
-	"math"
 	"math/big"
 	"strings"
 	"time"
@@ -42,7 +42,51 @@ var (
 	// ErrTokenNotYetValid indicates the current time is before the "nbf" NumericDate claim.
 	// Reference: RFC 7519, Section 4.1.5
 	ErrTokenNotYetValid = errors.New("rfc7519: token is not yet valid")
+
+	// ErrPrivateJWKInHeader indicates Header.Jwk contains private or symmetric key material
+	// that MUST NOT be serialized into a public JWT header.
+	// Reference: RFC 7515, Section 4.1.3 & RFC 7517, Section 9.2
+	ErrPrivateJWKInHeader = errors.New("rfc7519: header jwk must not contain private or symmetric key material")
 )
+
+var privateJWKParams = []string{"d", "p", "q", "dp", "dq", "qi", "oth", "k"}
+
+// validatePublicHeaderJWK ensures that Header.Jwk serializes to a JSON object containing
+// only public key parameters and no private or symmetric key material.
+// Reference: RFC 7515, Section 4.1.3 & RFC 7517, Section 9.2
+func validatePublicHeaderJWK(jwk any) error {
+	if jwk == nil {
+		return nil
+	}
+	raw, err := json.Marshal(jwk)
+	if err != nil {
+		return fmt.Errorf("rfc7519: marshal header jwk: %w", err)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
+		return fmt.Errorf("%w: header jwk must be a JSON object", ErrMalformedToken)
+	}
+	if kty, ok := obj["kty"].(string); ok && strings.EqualFold(kty, rfc7518.KeyTypeOct) {
+		return ErrPrivateJWKInHeader
+	}
+	for _, field := range privateJWKParams {
+		if v, exists := obj[field]; exists && v != nil {
+			switch val := v.(type) {
+			case string:
+				if val != "" {
+					return ErrPrivateJWKInHeader
+				}
+			case []any:
+				if len(val) > 0 {
+					return ErrPrivateJWKInHeader
+				}
+			default:
+				return ErrPrivateJWKInHeader
+			}
+		}
+	}
+	return nil
+}
 
 // Sign serializes header and claims into a signed JWS Compact Serialization JWT
 // using Go's standard library crypto primitives (RS256/RS384/RS512, ES256/ES384/ES512).
@@ -57,6 +101,9 @@ func Sign(signer crypto.Signer, header Header, claims any) (string, error) {
 	if header.Alg == "" {
 		return "", ErrUnsupportedAlgorithm
 	}
+	if err := validatePublicHeaderJWK(header.Jwk); err != nil {
+		return "", err
+	}
 
 	headerJSON, err := json.Marshal(header)
 	if err != nil {
@@ -65,6 +112,10 @@ func Sign(signer crypto.Signer, header Header, claims any) (string, error) {
 	claimsJSON, err := json.Marshal(claims)
 	if err != nil {
 		return "", fmt.Errorf("rfc7519: marshal claims: %w", err)
+	}
+	trimmedClaims := bytes.TrimSpace(claimsJSON)
+	if len(trimmedClaims) == 0 || trimmedClaims[0] != '{' {
+		return "", fmt.Errorf("%w: claims must serialize to a JSON object", ErrMalformedToken)
 	}
 
 	encodedHeader := base64.RawURLEncoding.EncodeToString(headerJSON)
@@ -159,45 +210,73 @@ func VerifyAt(token string, now time.Time, keyLookup func(header Header) (crypto
 		return Header{}, nil, err
 	}
 
-	nowUnix := now.Unix()
-	if exp, present, valid := numericClaim(claims, ClaimExp); !valid {
+	// Re-decode payload with json.UseNumber so NumericDate claims ("exp", "nbf") retain
+	// exact decimal precision (including fractional seconds) without float64 rounding loss.
+	// Reference: RFC 7519, Sections 2, 4.1.4 & 4.1.5
+	exactClaims, err := decodeClaimsWithNumbers(parts[1])
+	if err != nil {
+		return Header{}, nil, err
+	}
+	nowRat := timeToRat(now)
+	if expRat, present, valid := numericDateClaimRat(exactClaims, ClaimExp); !valid {
 		return Header{}, nil, fmt.Errorf("%w: invalid exp claim", ErrMalformedToken)
-	} else if present && nowUnix >= exp {
+	} else if present && nowRat.Cmp(expRat) >= 0 {
 		return Header{}, nil, ErrTokenExpired
 	}
-	if nbf, present, valid := numericClaim(claims, ClaimNbf); !valid {
+	if nbfRat, present, valid := numericDateClaimRat(exactClaims, ClaimNbf); !valid {
 		return Header{}, nil, fmt.Errorf("%w: invalid nbf claim", ErrMalformedToken)
-	} else if present && nowUnix < nbf {
+	} else if present && nowRat.Cmp(nbfRat) < 0 {
 		return Header{}, nil, ErrTokenNotYetValid
 	}
 
 	return hdr, claims, nil
 }
 
-func numericClaim(claims map[string]any, key string) (value int64, present bool, valid bool) {
+func decodeClaimsWithNumbers(encodedPayload string) (map[string]any, error) {
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(encodedPayload)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid payload encoding", ErrMalformedToken)
+	}
+	dec := json.NewDecoder(bytes.NewReader(payloadBytes))
+	dec.UseNumber()
+	var claims map[string]any
+	if err := dec.Decode(&claims); err != nil || claims == nil {
+		return nil, fmt.Errorf("%w: invalid payload json", ErrMalformedToken)
+	}
+	return claims, nil
+}
+
+// timeToRat converts a time.Time to an exact rational number of seconds since the Unix epoch.
+func timeToRat(t time.Time) *big.Rat {
+	const nanosPerSecond = 1_000_000_000
+	sec := new(big.Int).SetInt64(t.Unix())
+	nsec := new(big.Int).SetInt64(int64(t.Nanosecond()))
+	totalNanos := new(big.Int).Mul(sec, big.NewInt(nanosPerSecond))
+	totalNanos.Add(totalNanos, nsec)
+	return new(big.Rat).SetFrac(totalNanos, big.NewInt(nanosPerSecond))
+}
+
+// numericDateClaimRat parses an RFC 7519 Section 2 NumericDate claim into an exact *big.Rat,
+// preserving arbitrary fractional second precision. A missing key yields (nil, false, true),
+// whereas a present null or non-numeric value yields (nil, true, false).
+// Reference: RFC 7519, Section 2
+func numericDateClaimRat(claims map[string]any, key string) (value *big.Rat, present bool, valid bool) {
 	v, exists := claims[key]
-	if !exists || v == nil {
-		return 0, false, true
+	if !exists {
+		return nil, false, true
 	}
-	switch n := v.(type) {
-	case float64:
-		if math.IsNaN(n) || math.IsInf(n, 0) {
-			return 0, true, false
-		}
-		return int64(n), true, true
-	case int64:
-		return n, true, true
-	case int:
-		return int64(n), true, true
-	case json.Number:
-		if parsed, err := n.Int64(); err == nil {
-			return parsed, true, true
-		}
-		if f, err := n.Float64(); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
-			return int64(f), true, true
-		}
+	if v == nil {
+		return nil, true, false
 	}
-	return 0, true, false
+	num, ok := v.(json.Number)
+	if !ok {
+		return nil, true, false
+	}
+	rat, ok := new(big.Rat).SetString(num.String())
+	if !ok {
+		return nil, true, false
+	}
+	return rat, true, true
 }
 
 func algHash(alg string) (crypto.Hash, func() hash.Hash, error) {

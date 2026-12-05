@@ -147,6 +147,96 @@ func TestJWS_Verify_RejectsTamperedExpiredNotYetValidAndAlgNone(t *testing.T) {
 	if _, _, err := ParseUnverified(parts[0] + "." + nullPayload + "." + parts[2]); !errors.Is(err, ErrMalformedToken) {
 		t.Fatalf("expected ErrMalformedToken for null payload, got %v", err)
 	}
+
+	// Rejects explicit JSON null for exp and nbf claims
+	nullExpToken, err := Sign(priv, Header{Alg: rfc7518.AlgRS256}, map[string]any{
+		ClaimSub: "alice",
+		ClaimExp: nil,
+	})
+	if err != nil {
+		t.Fatalf("Sign null exp token failed: %v", err)
+	}
+	if _, _, err := VerifyAt(nullExpToken, now, lookup); !errors.Is(err, ErrMalformedToken) {
+		t.Fatalf("expected ErrMalformedToken for null exp, got %v", err)
+	}
+
+	nullNbfToken, err := Sign(priv, Header{Alg: rfc7518.AlgRS256}, map[string]any{
+		ClaimSub: "alice",
+		ClaimNbf: nil,
+	})
+	if err != nil {
+		t.Fatalf("Sign null nbf token failed: %v", err)
+	}
+	if _, _, err := VerifyAt(nullNbfToken, now, lookup); !errors.Is(err, ErrMalformedToken) {
+		t.Fatalf("expected ErrMalformedToken for null nbf, got %v", err)
+	}
+}
+
+func TestJWS_SignRejectsNonObjectClaimsAndPrivateHeaderJWK(t *testing.T) {
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate rsa key: %v", err)
+	}
+
+	// Rejects non-object claims before signing
+	for _, badClaims := range []any{nil, "scalar", 42, []string{"a", "b"}} {
+		if _, err := Sign(priv, Header{Alg: rfc7518.AlgRS256}, badClaims); !errors.Is(err, ErrMalformedToken) {
+			t.Fatalf("expected ErrMalformedToken for claims=%#v, got %v", badClaims, err)
+		}
+	}
+
+	// Rejects private JWK fields in Header.Jwk
+	privateJWKs := []any{
+		map[string]any{"kty": "RSA", "n": "abc", "e": "AQAB", "d": "secret-private-exp"},
+		map[string]any{"kty": "RSA", "n": "abc", "e": "AQAB", "p": "prime1"},
+		map[string]any{"kty": "oct", "k": "symmetric-secret"},
+		map[string]any{"kty": "oct"},
+	}
+	for _, jwk := range privateJWKs {
+		if _, err := Sign(priv, Header{Alg: rfc7518.AlgRS256, Jwk: jwk}, map[string]any{ClaimSub: "alice"}); !errors.Is(err, ErrPrivateJWKInHeader) {
+			t.Fatalf("expected ErrPrivateJWKInHeader for jwk=%#v, got %v", jwk, err)
+		}
+	}
+
+	// Allows a public-only JWK in Header.Jwk
+	publicJWK := map[string]any{"kty": "RSA", "n": "abc", "e": "AQAB"}
+	if _, err := Sign(priv, Header{Alg: rfc7518.AlgRS256, Jwk: publicJWK}, map[string]any{ClaimSub: "alice"}); err != nil {
+		t.Fatalf("expected public Header.Jwk to succeed, got %v", err)
+	}
+}
+
+func TestJWS_VerifyAt_PreservesFractionalNumericDate(t *testing.T) {
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("generate rsa key: %v", err)
+	}
+	lookup := func(Header) (crypto.PublicKey, error) { return &priv.PublicKey, nil }
+
+	token, err := Sign(priv, Header{Alg: rfc7518.AlgRS256}, map[string]any{
+		ClaimSub: "alice",
+		ClaimNbf: 1700000100.9,
+		ClaimExp: 1700000200.9,
+	})
+	if err != nil {
+		t.Fatalf("Sign failed: %v", err)
+	}
+
+	// At 100.5s, token with nbf=100.9 MUST still be rejected as not yet valid
+	if _, _, err := VerifyAt(token, time.Unix(1700000100, 500_000_000).UTC(), lookup); !errors.Is(err, ErrTokenNotYetValid) {
+		t.Fatalf("expected ErrTokenNotYetValid at 100.5 for nbf=100.9, got %v", err)
+	}
+	// At 100.9s, token is valid
+	if _, _, err := VerifyAt(token, time.Unix(1700000100, 900_000_000).UTC(), lookup); err != nil {
+		t.Fatalf("expected valid token at 100.9, got %v", err)
+	}
+	// At 200.5s, token with exp=200.9 MUST NOT expire early
+	if _, _, err := VerifyAt(token, time.Unix(1700000200, 500_000_000).UTC(), lookup); err != nil {
+		t.Fatalf("expected valid token at 200.5 for exp=200.9, got %v", err)
+	}
+	// At 200.9s, token IS expired
+	if _, _, err := VerifyAt(token, time.Unix(1700000200, 900_000_000).UTC(), lookup); !errors.Is(err, ErrTokenExpired) {
+		t.Fatalf("expected ErrTokenExpired at 200.9 for exp=200.9, got %v", err)
+	}
 }
 
 func TestJWS_EnforcesKeyTypeAndECCurveBinding(t *testing.T) {

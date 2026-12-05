@@ -1,0 +1,8 @@
+{
+  "name": "gorfc-release-tooling",
+  "private": true,
+  "description": "Pinned semantic-release tooling for GitHub Actions release workflow",
+  "devDependencies": {
+    "semantic-release": "25.0.9"
+  }
+}

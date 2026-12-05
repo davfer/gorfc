@@ -241,3 +241,25 @@ func TestAuthorizeHandler_HybridFlowPassesCodeToIDTokenIssuer(t *testing.T) {
 		t.Fatalf("expected IssueIDToken to receive code %q for c_hash binding, got %q", "hybrid-code-789", idTokenIssuer.lastCode)
 	}
 }
+
+func TestAuthorizeHandler_SetRedirectURIValidator(t *testing.T) {
+	c := &client.DefaultClient{
+		ID:                  "regex-oidc-client",
+		AllowedRedirectURIs: []string{`https://[a-z]+\.example\.com/callback`},
+	}
+	cs := &mockClientStore{client: c}
+	up := &mockIdentityProvider{session: &identity.DefaultSession{Sub: "user-123"}}
+	errH := &mockErrorHandler{}
+
+	h := authorize.NewAuthorizeHandler(cs, up, nil, nil, nil, errH)
+	h.SetRedirectURIValidator(client.NewRegexRedirectURIValidator())
+
+	req := httptest.NewRequest("GET", "/authorize?client_id=regex-oidc-client&redirect_uri=https://tenant.example.com/callback&response_type=code&scope=openid&state=xyz", nil)
+	w := httptest.NewRecorder()
+
+	h.ServeHTTP(w, req)
+
+	if w.Code != http.StatusFound {
+		t.Fatalf("expected HTTP 302 redirect, got %d", w.Code)
+	}
+}

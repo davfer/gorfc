@@ -7,6 +7,7 @@ import (
 
 	"github.com/davfer/gorfc/jwks"
 	oauthAuthz "github.com/davfer/gorfc/oauth/authorize"
+	"github.com/davfer/gorfc/oauth/client"
 	"github.com/davfer/gorfc/oauth/grant"
 	"github.com/davfer/gorfc/oauth/revoke"
 	oauthToken "github.com/davfer/gorfc/oauth/token"
@@ -33,8 +34,9 @@ type Builder struct {
 	keyProvider        jwks.KeyProvider
 	tokenService       token.TokenService
 	clientAuth         oauthToken.ClientAuthenticator
-	revocationHandler  *revoke.RevocationHandler
-	metadataModifier   func(*ProviderMetadata)
+	revocationHandler    *revoke.RevocationHandler
+	redirectURIValidator client.RedirectURIValidator
+	metadataModifier     func(*ProviderMetadata)
 }
 
 // NewBuilder creates a new Builder instance.
@@ -121,6 +123,13 @@ func (b *Builder) SetRevocationHandler(handler *revoke.RevocationHandler) *Build
 	return b
 }
 
+// SetRedirectURIValidator configures the RedirectURIValidator strategy used by the Authorization Endpoint.
+// If unset, client.StrictRedirectURIValidator is used by default.
+func (b *Builder) SetRedirectURIValidator(validator client.RedirectURIValidator) *Builder {
+	b.redirectURIValidator = validator
+	return b
+}
+
 // SetMetadataModifier registers a hook invoked on the generated ProviderMetadata before
 // constructing the DiscoveryHandler, allowing callers to customize supported grant types,
 // scopes, or extension endpoints (such as authorization_challenge_endpoint).
@@ -154,6 +163,9 @@ func (b *Builder) Build() (*Provider, error) {
 		b.codeCreator,
 		errH,
 	)
+	if b.redirectURIValidator != nil {
+		authzHandler.SetRedirectURIValidator(b.redirectURIValidator)
+	}
 
 	uInfoHandler := userinfo.NewUserInfoHandler(b.tokenValidator, b.userInfoProvider)
 

@@ -270,3 +270,69 @@ func TestAuthorizeHandler_NeedsHumanInteraction(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "<html>Login Form</html>", w.Body.String())
 }
+
+func TestAuthorizeHandler_CustomRedirectURIValidator(t *testing.T) {
+	t.Run("Default strict validator rejects client without registered URIs", func(t *testing.T) {
+		clientStore := &MockClientStore{}
+		errHandler := &MockErrorHandler{}
+		clientStore.On("GetClient", mock.Anything, "open-client").Return(&client.DefaultClient{ID: "open-client"}, nil)
+		errHandler.On("WriteAuthorizationError", mock.Anything, mock.Anything, "", mock.MatchedBy(func(r rfc6749.ErrorResponse) bool {
+			return r.Error == rfc6749.ErrInvalidRequest
+		})).Return()
+
+		handler := authorize.NewAuthorizeHandler(clientStore, nil, errHandler, nil)
+		req := httptest.NewRequest(http.MethodGet, "/authorize?response_type=code&client_id=open-client&redirect_uri=https://any.example.com/cb", nil)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		errHandler.AssertExpectations(t)
+	})
+
+	t.Run("Injected RegexRedirectURIValidator allows matching subdomain", func(t *testing.T) {
+		clientStore := &MockClientStore{}
+		errHandler := &MockErrorHandler{}
+		clientStore.On("GetClient", mock.Anything, "regex-client").Return(&client.DefaultClient{
+			ID:                  "regex-client",
+			AllowedRedirectURIs: []string{`https://[a-z0-9-]+\.example\.com/cb`},
+		}, nil)
+
+		handlers := map[string]authorize.AuthorizeGrantHandler{
+			rfc6749.ResponseTypeCode: authorize.AuthorizeGrantHandlerFunc(func(_ context.Context, req rfc6749.AuthorizationRequest) (*authorize.AuthorizeResponse, error) {
+				return &authorize.AuthorizeResponse{Code: "code-123", State: req.State}, nil
+			}),
+		}
+
+		handler := authorize.NewAuthorizeHandler(clientStore, nil, errHandler, handlers)
+		handler.SetRedirectURIValidator(client.NewRegexRedirectURIValidator())
+
+		req := httptest.NewRequest(http.MethodGet, "/authorize?response_type=code&client_id=regex-client&redirect_uri=https://sub1.example.com/cb&state=s1", nil)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+
+		assert.Equal(t, http.StatusFound, w.Code)
+		assert.Equal(t, "https://sub1.example.com/cb?code=code-123&state=s1", w.Header().Get("Location"))
+	})
+
+	t.Run("Injected AllOpenRedirectURIValidator allows unregistered redirect URI", func(t *testing.T) {
+		clientStore := &MockClientStore{}
+		errHandler := &MockErrorHandler{}
+		clientStore.On("GetClient", mock.Anything, "dev-client").Return(&client.DefaultClient{ID: "dev-client"}, nil)
+
+		handlers := map[string]authorize.AuthorizeGrantHandler{
+			rfc6749.ResponseTypeCode: authorize.AuthorizeGrantHandlerFunc(func(_ context.Context, req rfc6749.AuthorizationRequest) (*authorize.AuthorizeResponse, error) {
+				return &authorize.AuthorizeResponse{Code: "dev-code", State: req.State}, nil
+			}),
+		}
+
+		handler := authorize.NewAuthorizeHandler(clientStore, nil, errHandler, handlers)
+		handler.SetRedirectURIValidator(client.NewAllOpenRedirectURIValidator())
+
+		req := httptest.NewRequest(http.MethodGet, "/authorize?response_type=code&client_id=dev-client&redirect_uri=http://localhost:9999/cb", nil)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+
+		assert.Equal(t, http.StatusFound, w.Code)
+		assert.Equal(t, "http://localhost:9999/cb?code=dev-code", w.Header().Get("Location"))
+	})
+}

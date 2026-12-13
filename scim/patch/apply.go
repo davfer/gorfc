@@ -72,11 +72,15 @@ type Applier struct {
 }
 
 func newApplierFromConfig(cfg applierConfig) *Applier {
-	if cfg.schema != nil && cfg.allowUnknownPaths != nil {
-		cfg.schema.allowUnknown = *cfg.allowUnknownPaths
+	schema := cfg.schema
+	if schema != nil && cfg.allowUnknownPaths != nil {
+		// Copy the Schema header so per-call overrides never mutate or race on a shared *Schema.
+		copied := *schema
+		copied.allowUnknown = *cfg.allowUnknownPaths
+		schema = &copied
 	}
 	return &Applier{
-		schema:                 cfg.schema,
+		schema:                 schema,
 		ignoreNoTargetOnRemove: cfg.ignoreNoTargetOnRemove,
 		customValidator:        cfg.customValidator,
 		opInterceptors:         cfg.opInterceptors,
@@ -839,7 +843,13 @@ func (a *Applier) applySliceOp(container map[string]any, attrKey string, fs *Fie
 				if newMap, okNew := normVal.(map[string]any); okNew {
 					if elemMap, okOld := current[idx].(map[string]any); okOld {
 						for k, v := range newMap {
-							elemMap[k] = v
+							var subFS *FieldSchema
+							if elemFS != nil && elemFS.Fields != nil {
+								subFS = elemFS.Fields[strings.ToLower(k)]
+							}
+							if err := a.applyScalarOrObjectOp(elemMap, k, subFS, opIdx, rfc7644.PatchOpAdd, v); err != nil {
+								return err
+							}
 						}
 						continue
 					}

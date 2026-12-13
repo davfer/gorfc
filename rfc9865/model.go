@@ -1,3 +1,6 @@
+// Package rfc9865 implements Cursor-Based Pagination of SCIM Resources models,
+// ServiceProviderConfig pagination metadata, query/search parsers, and RFC 3986
+// cursor validators per RFC 9865.
 package rfc9865
 
 import (
@@ -62,8 +65,6 @@ type ServiceProviderConfig struct {
 }
 
 // ListResponse extends rfc7644.ListResponse with cursor-based pagination response attributes.
-// Note: Service providers unable to estimate totalResults MAY omit totalResults when using
-// cursor pagination; use TotalResultsPtr if omitting zero is desired, or TotalResults on the embedded struct.
 // Reference: RFC 9865, Section 2, Table 2
 type ListResponse struct {
 	rfc7644.ListResponse

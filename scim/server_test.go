@@ -351,3 +351,35 @@ func TestBuilderRejectsInvalidEndpoint(t *testing.T) {
 		t.Fatal("expected error for endpoint without leading slash")
 	}
 }
+
+func TestResourceHandlerMaxBodyBytesReturns413(t *testing.T) {
+	store := newStubUserStore()
+	handler := scim.NewResourceHandler(rfc7644.EndpointUsers, store, nil).SetMaxBodyBytes(32)
+
+	bigJSON := `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"oversized-user-name-exceeding-limit"}`
+	req := httptest.NewRequest(http.MethodPost, "/Users", strings.NewReader(bigJSON))
+	req.Header.Set(rfc9110.HeaderContentType, rfc7644.MediaTypeSCIMJSON)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 on oversized POST, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	bigPatch := `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"displayName","value":"too-big"}]}`
+	req = httptest.NewRequest(http.MethodPatch, "/Users/u-1", strings.NewReader(bigPatch))
+	req.Header.Set(rfc9110.HeaderContentType, rfc7644.MediaTypeSCIMJSON)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 on oversized PATCH, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	bigSearch := `{"schemas":["urn:ietf:params:scim:api:messages:2.0:SearchRequest"],"filter":"userName eq \"something-very-long\""}`
+	req = httptest.NewRequest(http.MethodPost, "/Users/.search", strings.NewReader(bigSearch))
+	req.Header.Set(rfc9110.HeaderContentType, rfc7644.MediaTypeSCIMJSON)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 on oversized /.search, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

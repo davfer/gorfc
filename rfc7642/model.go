@@ -1,3 +1,5 @@
+// Package rfc7642 provides constants and concepts for SCIM 2.0 Definitions, Overview,
+// Concepts, and Requirements per RFC 7642.
 package rfc7642
 
 // SCIM 2.0 Protocol Version & Architectural Roles.

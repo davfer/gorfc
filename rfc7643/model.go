@@ -1,9 +1,17 @@
+// Package rfc7643 implements the SCIM 2.0 Core Schema data models (User, Group,
+// EnterpriseUser, ServiceProviderConfig, ResourceType, Schema), constants, and ABNF
+// validators per RFC 7643.
 package rfc7643
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 )
+
+func isJSONNull(raw json.RawMessage) bool {
+	return bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
+}
 
 // Core SCIM 2.0 Schema URIs registered in the IANA SCIM Schema URIs Registry.
 // Reference: RFC 7643, Sections 4, 5, 6, 7 & 10
@@ -92,15 +100,15 @@ const (
 // Standard SCIM 2.0 Canonical Multi-Valued Attribute Types.
 // Reference: RFC 7643, Section 4.1.2
 const (
-	AttrTypeWork   = "work"
-	AttrTypeHome   = "home"
-	AttrTypeOther  = "other"
-	AttrTypeMobile = "mobile"
-	AttrTypeFax    = "fax"
-	AttrTypePager  = "pager"
-	AttrTypePhoto  = "photo"
-	AttrTypeThumb  = "thumbnail"
-	AttrTypeDirect = "direct"
+	AttrTypeWork     = "work"
+	AttrTypeHome     = "home"
+	AttrTypeOther    = "other"
+	AttrTypeMobile   = "mobile"
+	AttrTypeFax      = "fax"
+	AttrTypePager    = "pager"
+	AttrTypePhoto    = "photo"
+	AttrTypeThumb    = "thumbnail"
+	AttrTypeDirect   = "direct"
 	AttrTypeIndirect = "indirect"
 )
 
@@ -201,33 +209,33 @@ type EnterpriseUser struct {
 // with optional EnterpriseUser and arbitrary schema extensions serialized as top-level URN keys.
 // Reference: RFC 7643, Section 4.1 & Section 4.3
 type User struct {
-	Schemas           []string                       `json:"schemas"`
-	ID                string                         `json:"id,omitempty"`
-	ExternalID        string                         `json:"externalId,omitempty"`
-	Meta              *Meta                          `json:"meta,omitempty"`
-	UserName          string                         `json:"userName"`
-	Name              *Name                          `json:"name,omitempty"`
-	DisplayName       string                         `json:"displayName,omitempty"`
-	NickName          string                         `json:"nickName,omitempty"`
-	ProfileURL        string                         `json:"profileUrl,omitempty"`
-	Title             string                         `json:"title,omitempty"`
-	UserType          string                         `json:"userType,omitempty"`
-	PreferredLanguage string                         `json:"preferredLanguage,omitempty"`
-	Locale            string                         `json:"locale,omitempty"`
-	Timezone          string                         `json:"timezone,omitempty"`
-	Active            *bool                          `json:"active,omitempty"`
-	Password          string                         `json:"password,omitempty"` // writeOnly, returned: never (RFC 7643 Section 4.1.1)
-	Emails            []MultiValuedAttribute         `json:"emails,omitempty"`
-	PhoneNumbers      []MultiValuedAttribute         `json:"phoneNumbers,omitempty"`
-	IMs               []MultiValuedAttribute         `json:"ims,omitempty"`
-	Photos            []MultiValuedAttribute         `json:"photos,omitempty"`
-	Addresses         []Address                      `json:"addresses,omitempty"`
-	Groups            []GroupRef                     `json:"groups,omitempty"`
-	Entitlements      []MultiValuedAttribute         `json:"entitlements,omitempty"`
-	Roles             []MultiValuedAttribute         `json:"roles,omitempty"`
-	X509Certificates  []MultiValuedAttribute         `json:"x509Certificates,omitempty"`
-	Enterprise        *EnterpriseUser                `json:"-"`
-	Extensions        map[string]json.RawMessage     `json:"-"`
+	Schemas           []string                   `json:"schemas"`
+	ID                string                     `json:"id,omitempty"`
+	ExternalID        string                     `json:"externalId,omitempty"`
+	Meta              *Meta                      `json:"meta,omitempty"`
+	UserName          string                     `json:"userName"`
+	Name              *Name                      `json:"name,omitempty"`
+	DisplayName       string                     `json:"displayName,omitempty"`
+	NickName          string                     `json:"nickName,omitempty"`
+	ProfileURL        string                     `json:"profileUrl,omitempty"`
+	Title             string                     `json:"title,omitempty"`
+	UserType          string                     `json:"userType,omitempty"`
+	PreferredLanguage string                     `json:"preferredLanguage,omitempty"`
+	Locale            string                     `json:"locale,omitempty"`
+	Timezone          string                     `json:"timezone,omitempty"`
+	Active            *bool                      `json:"active,omitempty"`
+	Password          string                     `json:"password,omitempty"` // writeOnly, returned: never (RFC 7643 Section 4.1.1)
+	Emails            []MultiValuedAttribute     `json:"emails,omitempty"`
+	PhoneNumbers      []MultiValuedAttribute     `json:"phoneNumbers,omitempty"`
+	IMs               []MultiValuedAttribute     `json:"ims,omitempty"`
+	Photos            []MultiValuedAttribute     `json:"photos,omitempty"`
+	Addresses         []Address                  `json:"addresses,omitempty"`
+	Groups            []GroupRef                 `json:"groups,omitempty"`
+	Entitlements      []MultiValuedAttribute     `json:"entitlements,omitempty"`
+	Roles             []MultiValuedAttribute     `json:"roles,omitempty"`
+	X509Certificates  []MultiValuedAttribute     `json:"x509Certificates,omitempty"`
+	Enterprise        *EnterpriseUser            `json:"-"`
+	Extensions        map[string]json.RawMessage `json:"-"`
 }
 
 // Sanitize returns a shallow copy of the User with write-only/never-returned fields
@@ -300,6 +308,9 @@ func (u *User) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	for k, v := range raw {
+		if isJSONNull(v) {
+			continue
+		}
 		if strings.EqualFold(k, SchemaEnterpriseUser) {
 			var ent EnterpriseUser
 			if err := json.Unmarshal(v, &ent); err != nil {
@@ -387,6 +398,9 @@ func (g *Group) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	for k, v := range raw {
+		if isJSONNull(v) {
+			continue
+		}
 		if strings.HasPrefix(strings.ToLower(k), "urn:") {
 			if g.Extensions == nil {
 				g.Extensions = make(map[string]json.RawMessage)

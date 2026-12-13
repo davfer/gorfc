@@ -146,3 +146,17 @@ func TestValidationRules(t *testing.T) {
 		t.Fatalf("expected ErrClientTokenTooLong, got %v", err)
 	}
 }
+
+func TestDeviceUnmarshalNullExtensionsIgnored(t *testing.T) {
+	raw := `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Device"],"active":true,"urn:ietf:params:scim:schemas:extension:ble:2.0:Device":null,"urn:example:ext:null":null}`
+	var d Device
+	if err := json.Unmarshal([]byte(raw), &d); err != nil {
+		t.Fatalf("unmarshal device with null extension: %v", err)
+	}
+	if d.BLE != nil {
+		t.Fatalf("expected nil BLE for JSON null, got %+v", d.BLE)
+	}
+	if len(d.Extensions) != 0 {
+		t.Fatalf("expected empty Extensions for JSON null, got %+v", d.Extensions)
+	}
+}

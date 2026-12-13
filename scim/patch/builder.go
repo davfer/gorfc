@@ -1,3 +1,6 @@
+// Package patch provides a fluent SCIM 2.0 PATCH (RFC 7644 Section 3.5.2) builder,
+// filter evaluator, struct-tag schema reflection/validator, modifier/interceptor hooks,
+// and atomic applier for Go structs and JSON maps.
 package patch
 
 import (

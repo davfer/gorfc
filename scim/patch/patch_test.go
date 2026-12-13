@@ -2,9 +2,11 @@ package patch
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/davfer/gorfc/rfc7643"
@@ -232,7 +234,7 @@ func TestApply_SCIMUserGroupAndDevice(t *testing.T) {
 
 	userPatch, err := NewBuilder().
 		ReplaceRoot(map[string]any{
-			"displayName": "Babs Jensen",
+			"displayName":    "Babs Jensen",
 			"name.givenName": "Barbara",
 			rfc7643.SchemaEnterpriseUser: map[string]any{
 				"department": "Tour Operations",
@@ -532,5 +534,72 @@ func TestApply_ModifierErrorRollsBackAtomically(t *testing.T) {
 	}
 	if acct.DisplayName != "Original" || acct.PasswordHash != "old-hash" || acct.Version != 1 {
 		t.Fatalf("atomicity violated after hook error: %+v", acct)
+	}
+}
+
+func TestApply_SharedSchemaNoRaceWithAllowUnknownOverride(t *testing.T) {
+	sharedSchema, err := SchemaFor[accountWithHooks]()
+	if err != nil {
+		t.Fatalf("SchemaFor failed: %v", err)
+	}
+	unknownOp, err := NewBuilder().Replace("nonExistentAttr", "x").Build()
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			acct := accountWithHooks{ID: "u-1", DisplayName: "A"}
+			if err := Apply(&acct, unknownOp, WithSchema(sharedSchema), WithAllowUnknownPaths(true)); err != nil {
+				t.Errorf("expected allowUnknown=true to succeed, got %v", err)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			acct := accountWithHooks{ID: "u-2", DisplayName: "B"}
+			if err := Apply(&acct, unknownOp, WithSchema(sharedSchema), WithAllowUnknownPaths(false)); err == nil {
+				t.Errorf("expected allowUnknown=false to fail on unknown path")
+			}
+		}()
+	}
+	wg.Wait()
+
+	// Verify sharedSchema itself was not mutated to allowUnknown=true
+	acct := accountWithHooks{ID: "u-3", DisplayName: "C"}
+	if err := Apply(&acct, unknownOp, WithSchema(sharedSchema)); err == nil {
+		t.Fatal("shared schema allowUnknown was unexpectedly mutated")
+	}
+}
+
+func TestApply_FilteredSliceObjectAddRespectsImmutable(t *testing.T) {
+	type badge struct {
+		Kind   string `json:"kind"`
+		Serial string `json:"serial" scim:"immutable"`
+		Label  string `json:"label,omitempty"`
+	}
+	type holder struct {
+		Badges []badge `json:"badges,omitempty"`
+	}
+
+	h := holder{
+		Badges: []badge{{Kind: "primary", Serial: "SN-001", Label: "Old"}},
+	}
+
+	op, err := NewBuilder().
+		Add(`badges[kind eq "primary"]`, map[string]any{"serial": "SN-999", "label": "New"}).
+		Build()
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	err = Apply(&h, op)
+	var scimErr rfc7644.ErrorResponse
+	if !errors.As(err, &scimErr) || scimErr.SCIMType != rfc7644.ErrMutability {
+		t.Fatalf("expected mutability error on immutable sub-attribute in slice add, got %v", err)
+	}
+	if h.Badges[0].Serial != "SN-001" || h.Badges[0].Label != "Old" {
+		t.Fatalf("expected atomic rollback, got %+v", h.Badges)
 	}
 }

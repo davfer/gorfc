@@ -1,11 +1,19 @@
+// Package rfc9944 implements SCIM Device and EndpointApp Schema Extensions (BLE,
+// Wi-Fi Easy Connect DPP, Ethernet MAB, FDO, Zigbee, EndpointAppsExt), secret
+// sanitization, and validators per RFC 9944.
 package rfc9944
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 
 	"github.com/davfer/gorfc/rfc7643"
 )
+
+func isJSONNull(raw json.RawMessage) bool {
+	return bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
+}
 
 // SCIM Device & EndpointApp Schema URIs registered in IANA SCIM Schema URIs Registries.
 // Reference: RFC 9944, Sections 3, 6, 7 & 9
@@ -197,6 +205,9 @@ func (b *BLEExtension) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	for k, v := range raw {
+		if isJSONNull(v) {
+			continue
+		}
 		switch {
 		case strings.EqualFold(k, SchemaPairingNull):
 			b.PairingNull = &PairingNull{}
@@ -442,6 +453,9 @@ func (d *Device) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	for k, v := range raw {
+		if isJSONNull(v) {
+			continue
+		}
 		switch {
 		case strings.EqualFold(k, SchemaBLE):
 			var ext BLEExtension

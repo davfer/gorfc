@@ -75,11 +75,18 @@ func ParseCursorQueryFromValues(values url.Values) (CursorQuery, error) {
 // ParseSearchRequest parses and validates an RFC 9865 POST /.search HTTP request body.
 // Reference: RFC 9865, Section 3 & RFC 7644, Section 3.4.3
 func ParseSearchRequest(r *http.Request) (SearchRequest, error) {
+	if r == nil || r.Body == nil {
+		return SearchRequest{}, rfc7644.NewErrorResponse(http.StatusBadRequest, rfc7644.ErrInvalidSyntax, "request body is required")
+	}
 	if !rfc7644.IsSCIMMediaType(r.Header.Get(rfc9110.HeaderContentType)) {
 		return SearchRequest{}, rfc7644.NewErrorResponse(http.StatusBadRequest, rfc7644.ErrInvalidSyntax, "Content-Type must be "+rfc7644.MediaTypeSCIMJSON)
 	}
 	var req SearchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return SearchRequest{}, rfc7644.NewErrorResponse(http.StatusRequestEntityTooLarge, "", "request body too large")
+		}
 		return SearchRequest{}, rfc7644.NewErrorResponse(http.StatusBadRequest, rfc7644.ErrInvalidSyntax, "invalid SearchRequest JSON body")
 	}
 

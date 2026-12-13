@@ -178,3 +178,38 @@ func TestWriteError(t *testing.T) {
 		t.Fatalf("expected %s, got %q", MediaTypeSCIMJSON, w.Header().Get("Content-Type"))
 	}
 }
+
+func TestParsersNilRequestMaxBytesAndOmittedPathValidation(t *testing.T) {
+	if _, err := ParseSearchRequest(nil); err == nil {
+		t.Fatal("expected error for nil SearchRequest")
+	}
+	if _, err := ParsePatchOp(nil); err == nil {
+		t.Fatal("expected error for nil PatchOp request")
+	}
+	if _, err := ParseBulkRequest(nil, 10); err == nil {
+		t.Fatal("expected error for nil BulkRequest")
+	}
+
+	// Oversized request wrapped by http.MaxBytesReader should return 413
+	bigBody := strings.Repeat(" ", 64) + `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"]}`
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/Users/1", strings.NewReader(bigBody))
+	req.Header.Set("Content-Type", MediaTypeSCIMJSON)
+	req.Body = http.MaxBytesReader(rec, req.Body, 16)
+	_, err := ParsePatchOp(req)
+	scimErr, ok := err.(ErrorResponse)
+	if !ok || scimErr.Status != "413" {
+		t.Fatalf("expected 413 ErrorResponse on MaxBytesError, got %#v", err)
+	}
+
+	// Omitted-path add/replace with primitive value must fail PatchOp.Validate()
+	badPatch := PatchOp{
+		Schemas: []string{SchemaPatchOp},
+		Operations: []PatchOperation{
+			{Op: PatchOpAdd, Value: "not-an-object"},
+		},
+	}
+	if err := badPatch.Validate(); err == nil {
+		t.Fatal("expected omitted-path add with non-object value to fail validation")
+	}
+}

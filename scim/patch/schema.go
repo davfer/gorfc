@@ -2,6 +2,7 @@ package patch
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -383,6 +384,10 @@ func ParseReader(r io.Reader) (*ParsedPatch, error) {
 	}
 	var op rfc7644.PatchOp
 	if err := json.NewDecoder(r).Decode(&op); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return nil, rfc7644.NewErrorResponse(http.StatusRequestEntityTooLarge, "", "request body too large")
+		}
 		return nil, rfc7644.NewErrorResponse(http.StatusBadRequest, rfc7644.ErrInvalidSyntax, "invalid PatchOp JSON")
 	}
 	return Compile(op)

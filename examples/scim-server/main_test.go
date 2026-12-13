@@ -278,7 +278,7 @@ func TestExtendedSCIMServer_EndToEnd(t *testing.T) {
 		Replace(rfc7643.SchemaEnterpriseUser+":department", "Security").
 		Replace(extensions.SchemaAcmeUser+":clearanceLevel", "confidential").
 		Add(extensions.SchemaAcmeUser+":tags", []string{"scim-admin"}).
-		Remove(extensions.SchemaAcmeUser+`:tags[value eq "oncall"]`).
+		Remove(extensions.SchemaAcmeUser + `:tags[value eq "oncall"]`).
 		Build()
 	if err != nil {
 		t.Fatalf("build userPatch: %v", err)

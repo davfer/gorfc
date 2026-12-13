@@ -1,3 +1,6 @@
+// Package rfc7644 implements the SCIM 2.0 Protocol message models (ListResponse,
+// SearchRequest, PatchOp, BulkRequest, BulkResponse, ErrorResponse), HTTP parsers/writers,
+// and RFC 7644 filter and attribute path AST parsers.
 package rfc7644
 
 import (

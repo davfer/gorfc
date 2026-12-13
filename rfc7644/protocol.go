@@ -2,10 +2,12 @@ package rfc7644
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"mime"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -133,11 +135,18 @@ func splitCSVParams(raw string) []string {
 // ParseSearchRequest parses and validates a SCIM 2.0 POST /.search HTTP request.
 // Reference: RFC 7644, Section 3.4.3
 func ParseSearchRequest(r *http.Request) (SearchRequest, error) {
+	if r == nil || r.Body == nil {
+		return SearchRequest{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "request body is required")
+	}
 	if !IsSCIMMediaType(r.Header.Get(rfc9110.HeaderContentType)) {
 		return SearchRequest{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "Content-Type must be "+MediaTypeSCIMJSON)
 	}
 	var req SearchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return SearchRequest{}, NewErrorResponse(http.StatusRequestEntityTooLarge, "", "request body too large")
+		}
 		return SearchRequest{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "invalid SearchRequest JSON body")
 	}
 	if !hasSchema(req.Schemas, SchemaSearchRequest) {
@@ -176,6 +185,9 @@ func (p PatchOp) Validate() error {
 			if op.Value == nil {
 				return NewErrorResponse(http.StatusBadRequest, ErrInvalidValue, fmt.Sprintf("Operations[%d]: add requires a value", i))
 			}
+			if strings.TrimSpace(op.Path) == "" && !isJSONObjectValue(op.Value) {
+				return NewErrorResponse(http.StatusBadRequest, ErrInvalidValue, fmt.Sprintf("Operations[%d]: add with omitted path requires a JSON object value", i))
+			}
 		case PatchOpRemove:
 			if strings.TrimSpace(op.Path) == "" {
 				return NewErrorResponse(http.StatusBadRequest, ErrNoTarget, fmt.Sprintf("Operations[%d]: remove requires a path", i))
@@ -183,6 +195,9 @@ func (p PatchOp) Validate() error {
 		case PatchOpReplace:
 			if op.Value == nil {
 				return NewErrorResponse(http.StatusBadRequest, ErrInvalidValue, fmt.Sprintf("Operations[%d]: replace requires a value", i))
+			}
+			if strings.TrimSpace(op.Path) == "" && !isJSONObjectValue(op.Value) {
+				return NewErrorResponse(http.StatusBadRequest, ErrInvalidValue, fmt.Sprintf("Operations[%d]: replace with omitted path requires a JSON object value", i))
 			}
 		default:
 			return NewErrorResponse(http.StatusBadRequest, ErrInvalidValue, fmt.Sprintf("Operations[%d]: unsupported op %q", i, op.Op))
@@ -199,11 +214,18 @@ func (p PatchOp) Validate() error {
 // ParsePatchOp parses and validates a SCIM 2.0 PATCH HTTP request.
 // Reference: RFC 7644, Section 3.5.2
 func ParsePatchOp(r *http.Request) (PatchOp, error) {
+	if r == nil || r.Body == nil {
+		return PatchOp{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "request body is required")
+	}
 	if !IsSCIMMediaType(r.Header.Get(rfc9110.HeaderContentType)) {
 		return PatchOp{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "Content-Type must be "+MediaTypeSCIMJSON)
 	}
 	var op PatchOp
 	if err := json.NewDecoder(r.Body).Decode(&op); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return PatchOp{}, NewErrorResponse(http.StatusRequestEntityTooLarge, "", "request body too large")
+		}
 		return PatchOp{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "invalid PatchOp JSON body")
 	}
 	if err := op.Validate(); err != nil {
@@ -245,11 +267,18 @@ func (b BulkRequest) Validate(maxOperations int) error {
 // ParseBulkRequest parses and validates a SCIM 2.0 Bulk HTTP request.
 // Reference: RFC 7644, Section 3.7
 func ParseBulkRequest(r *http.Request, maxOperations int) (BulkRequest, error) {
+	if r == nil || r.Body == nil {
+		return BulkRequest{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "request body is required")
+	}
 	if !IsSCIMMediaType(r.Header.Get(rfc9110.HeaderContentType)) {
 		return BulkRequest{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "Content-Type must be "+MediaTypeSCIMJSON)
 	}
 	var req BulkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return BulkRequest{}, NewErrorResponse(http.StatusRequestEntityTooLarge, "", "request body too large")
+		}
 		return BulkRequest{}, NewErrorResponse(http.StatusBadRequest, ErrInvalidSyntax, "invalid BulkRequest JSON body")
 	}
 	if err := req.Validate(maxOperations); err != nil {
@@ -291,4 +320,18 @@ func hasSchema(schemas []string, target string) bool {
 		}
 	}
 	return false
+}
+
+func isJSONObjectValue(v any) bool {
+	if v == nil {
+		return false
+	}
+	rv := reflect.ValueOf(v)
+	for rv.Kind() == reflect.Pointer {
+		if rv.IsNil() {
+			return false
+		}
+		rv = rv.Elem()
+	}
+	return rv.Kind() == reflect.Map || rv.Kind() == reflect.Struct
 }

@@ -1,3 +1,6 @@
+// Package scim provides high-level SCIM 2.0 Service Provider primitives (Discovery
+// endpoints, fluent Provider Builder, HTTP Server, and generic ResourceStore/ResourceHandler)
+// built on RFC 7643, RFC 7644, RFC 9865, RFC 9944, and RFC 9967.
 package scim
 
 import (

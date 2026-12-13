@@ -1,3 +1,6 @@
+// Package rfc9967 implements the SCIM Profile for Security Event Tokens (SETs),
+// SCIM Event URIs, Set-Txn and Prefer: respond-async HTTP helpers, and validation
+// per RFC 9967.
 package rfc9967
 
 import (

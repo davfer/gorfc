@@ -125,3 +125,17 @@ func TestValidationHelpers(t *testing.T) {
 		t.Fatalf("expected ErrMissingDisplayName, got %v", err)
 	}
 }
+
+func TestUnmarshalNullExtensionsIgnored(t *testing.T) {
+	rawUser := `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"nulltest","urn:ietf:params:scim:schemas:extension:enterprise:2.0:User":null,"urn:example:custom:null":null}`
+	var u User
+	if err := json.Unmarshal([]byte(rawUser), &u); err != nil {
+		t.Fatalf("unmarshal user with null extensions: %v", err)
+	}
+	if u.Enterprise != nil {
+		t.Fatalf("expected nil Enterprise for JSON null, got %+v", u.Enterprise)
+	}
+	if len(u.Extensions) != 0 {
+		t.Fatalf("expected empty Extensions for JSON null, got %+v", u.Extensions)
+	}
+}

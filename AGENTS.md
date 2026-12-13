@@ -74,7 +74,9 @@ gorfc/
 ├── oauth/client/    # Decoupled Client interfaces, composition abstractions (PKCEClient, ScopedClient), DefaultClient & context helpers
 ├── oauth/identity/  # Decoupled Identity interface, SimpleIdentity & context helpers
 ├── oauth/grant/     # Modular grant type handlers (authorization_code, refresh_token, client_credentials, password, first_party)
-└── examples/        # Standalone runnable example servers (oidc-server, first-party-oauth)
+├── scim/            # High-level SCIM 2.0 Service Provider facade (Discovery, Builder, Provider, Server, ResourceStore & ResourceHandler)
+├── scim/patch/      # SCIM 2.0 PATCH (RFC 7644 §3.5.2) fluent builder, filter evaluator, struct-tag schema validator, modifiers & atomic applier
+└── examples/        # Standalone runnable example servers (oidc-server, first-party-oauth, scim-server)
 ```
 
 ### Package Details

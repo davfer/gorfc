@@ -48,7 +48,7 @@ Designed specifically to serve as the building blocks for modern **Identity Prov
 | **RFC 7636** <br> *(PKCE)* | [`rfc7636`](./rfc7636) | Proof Key for Code Exchange (`AuthorizationRequest`, `TokenRequest`, extendable `PKCE` verifier registry, `S256`/`plain`, `GenerateCodeVerifier`) | ✅ Implemented |
 | **RFC 8176** <br> *(Authentication Method Reference Values)* | [`rfc8176`](./rfc8176) | Registered AMR Constants (`pwd`, `mfa`, `otp`, `user`, `hwk`, etc.), IANA AMR Registry integration | ✅ Implemented |
 | **RFC 8707** <br> *(Resource Indicators for OAuth 2.0)* | [`rfc8707`](./rfc8707) | `Resources` (dual string/slice JSON handler), `AuthorizationRequest`, `TokenRequest`, `ErrInvalidTarget`, absolute-URI validators, extendable `Validator` | ✅ Implemented |
-| **RFC 7642** / **RFC 7643** / **RFC 7644** <br> *(SCIM 2.0 Concepts, Core Schema & Protocol)* | [`rfc7642`](./rfc7642), [`rfc7643`](./rfc7643), [`rfc7644`](./rfc7644) | `User`, `EnterpriseUser`, `Group`, `ServiceProviderConfig`, `ResourceType`, `Schema`, `ListResponse`, `SearchRequest`, `PatchOp`, `BulkRequest`/`BulkResponse`, `ErrorResponse`, `application/scim+json`, Filter & Path AST parser | ✅ Implemented |
+| **RFC 7642** / **RFC 7643** / **RFC 7644** <br> *(SCIM 2.0 Concepts, Core Schema & Protocol)* | [`rfc7642`](./rfc7642), [`rfc7643`](./rfc7643), [`rfc7644`](./rfc7644), [`scim/patch`](./scim/patch) | `User`, `EnterpriseUser`, `Group`, `ServiceProviderConfig`, `ResourceType`, `Schema`, `ListResponse`, `SearchRequest`, `PatchOp`, `BulkRequest`/`BulkResponse`, `ErrorResponse`, `application/scim+json`, Filter & Path AST parser, struct-tag SCIM PATCH builder/validator/applier | ✅ Implemented |
 | **RFC 9865** <br> *(SCIM Cursor-Based Pagination)* | [`rfc9865`](./rfc9865) | `PaginationConfig`, `ListResponse` (`nextCursor`/`previousCursor`), `SearchRequest`, `CursorQuery`, RFC 3986 cursor validator, `invalidCursor`/`expiredCursor`/`invalidCount` | ✅ Implemented |
 | **RFC 9944** <br> *(SCIM Device Schema Extensions)* | [`rfc9944`](./rfc9944) | `Device`, `EndpointApp`, BLE (+ `pairingNull`/`JustWorks`/`PassKey`/`OOB`), Wi-Fi Easy Connect (DPP), Ethernet MAB, FDO, Zigbee, `endpointAppsExt`, `Sanitize()` secret stripping, MAC/EUI-64 validators | ✅ Implemented |
 | **RFC 9967** <br> *(SCIM Profile for Security Event Tokens)* | [`rfc9967`](./rfc9967) | `SCIMEventToken`, `SubjectID` (`sub_id`), all 12 IANA SCIM Event URIs (`feed`, `prov`, `misc:asyncresp`), `Set-Txn` header, `Prefer: respond-async` helpers, bulk `txn` correlation, `SecurityEventsConfig` | ✅ Implemented |
@@ -85,7 +85,8 @@ gorfc/
 ├── oidc/      # OpenID Connect Core 1.0 & Discovery Metadata primitives
 ├── jwks/      # JWKS KeyProvider & HTTP Handler (application/jwk-set+json)
 ├── oauth/     # OAuth 2.0 server flow handlers (authorize, token, revoke, grant) & client abstractions
-└── examples/  # Runnable end-to-end OIDC & OAuth 2.0 server examples
+├── scim/      # SCIM 2.0 Service Provider facade (Discovery, Builder, Server, ResourceHandler) & scim/patch
+└── examples/  # Runnable end-to-end OIDC, OAuth 2.0 & SCIM 2.0 server examples
 ```
 
 ---
@@ -212,6 +213,7 @@ func main() {
 
 - **[`examples/oidc-server`](./examples/oidc-server)**: Full OpenID Connect 1.0 Provider with Discovery (`/.well-known/openid-configuration`), JWKS (`/jwks`), UserInfo (`/userinfo`), interactive HTML Login & Consent UI, and MongoDB persistence (with automatic in-memory fallback).
 - **[`examples/first-party-oauth`](./examples/first-party-oauth)**: Self-contained, zero-dependency OAuth 2.0 Authorization Server & Resource Server demonstrating First-Party Applications (`draft-ietf-oauth-first-party-apps-04` multi-step Password + OTP `/oauth2/challenge`), extendable PKCE (`rfc7636` with custom `S512` transform), Resource Indicators (`rfc8707` validation & audience downscoping), and AMR claims (`rfc8176`).
+- **[`examples/scim-server`](./examples/scim-server)**: Self-contained, zero-dependency SCIM 2.0 Service Provider (`scim.Builder` / `scim.Server` + in-memory `scim.ResourceStore[T]` adapters) progressing from minimal RFC 7643/7644 core (`MODE=minimal`) to full enterprise & IoT extensions (`MODE=full`: `/ServiceProviderConfig`, `/ResourceTypes`, `/Schemas`, `EnterpriseUser`, custom `AcmeUserExtension`, RFC 9944 `/Devices` BLE provisioning, RFC 9865 cursor pagination, RFC 9967 security events discovery, and atomic `scim/patch` modifiers & path handlers).
 
 ---
 

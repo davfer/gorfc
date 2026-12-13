@@ -49,11 +49,17 @@ gorfc/
 ├── rfc7518/         # RFC 7518: JSON Web Algorithms (JWA) JWS algorithms, key types & EC curves
 ├── rfc7519/         # RFC 7519: JSON Web Token (JWT) claims set, JOSE headers, pure-stdlib JWS Sign/Verify & claim dictionary
 ├── rfc7636/         # RFC 7636: Proof Key for Code Exchange (PKCE) models, ABNF verifiers & extendable PKCE manager
+├── rfc7642/         # RFC 7642: SCIM 2.0 Definitions, Overview, Concepts & Requirements constants
+├── rfc7643/         # RFC 7643: SCIM 2.0 Core Schema (User, Group, EnterpriseUser, Discovery) & ABNF validators
+├── rfc7644/         # RFC 7644: SCIM 2.0 REST Protocol (List, Search, PatchOp, Bulk, Error) & Filter/Path AST parser
 ├── rfc8176/         # RFC 8176: Authentication Method Reference (AMR) Values
 ├── rfc8259/         # RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format
 ├── rfc8707/         # RFC 8707: Resource Indicators for OAuth 2.0 models, URI validators & extendable Validator
 ├── rfc9101/         # RFC 9101: The OAuth 2.0 Authorization Framework: JWT-Secured Authorization Request (JAR)
 ├── rfc9110/         # RFC 9110: HTTP Semantics field names & HTTP headers
+├── rfc9865/         # RFC 9865: Cursor-Based Pagination of SCIM Resources models, config & cursor validators
+├── rfc9944/         # RFC 9944: SCIM Device & EndpointApp Schema Extensions (BLE, DPP, FDO, MAB, Zigbee) & validators
+├── rfc9967/         # RFC 9967: SCIM Profile for Security Event Tokens (SETs), Set-Txn header & async request helpers
 ├── oidc/            # OpenID Connect Core 1.0 & Discovery 1.0 facade, Provider, Server & Builder
 ├── oidc/identity/   # Decoupled OIDC Session interfaces (Session, AuthenticatedSession, ACRSession), StandardClaims & IdentityProvider
 ├── oidc/idtoken/    # IDTokenClaims, IDTokenIssuer interface, DefaultIDTokenIssuer & ComputeHash (at_hash, c_hash)

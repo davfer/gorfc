@@ -39,3 +39,9 @@ jobs:
 
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.out ./...
+
+      - name: Verify examples
+        run: |
+          (cd examples/scim-server && go vet ./... && go test -v -race ./... && go build -o /dev/null ./...)
+          (cd examples/first-party-oauth && go vet ./... && go test -v -race ./... && go build -o /dev/null ./...)
+          (cd examples/oidc-server && go build -o /dev/null ./...)

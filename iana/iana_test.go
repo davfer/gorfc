@@ -17,6 +17,7 @@ func TestHeaders(t *testing.T) {
 		{iana.HeaderAuthorization, "Authorization"},
 		{iana.HeaderWWWAuthenticate, "WWW-Authenticate"},
 		{iana.HeaderLocation, "Location"},
+		{iana.HeaderSetTxn, "Set-Txn"},
 	}
 
 	for _, tt := range tests {
@@ -37,6 +38,7 @@ func TestMediaTypes(t *testing.T) {
 		{iana.MediaTypeJWKJSON, "application/jwk+json"},
 		{iana.MediaTypeJWT, "application/jwt"},
 		{iana.MediaTypeOAuthAuthzReqJWT, "application/oauth-authz-req+jwt"},
+		{iana.MediaTypeSCIMJSON, "application/scim+json"},
 	}
 
 	for _, tt := range tests {

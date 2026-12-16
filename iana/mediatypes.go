@@ -3,6 +3,7 @@ package iana
 import (
 	"github.com/davfer/gorfc/rfc7517"
 	"github.com/davfer/gorfc/rfc7519"
+	"github.com/davfer/gorfc/rfc7644"
 	"github.com/davfer/gorfc/rfc8259"
 	"github.com/davfer/gorfc/rfc9101"
 )
@@ -33,4 +34,8 @@ const (
 	// MediaTypeOAuthAuthzReqJWT is the MIME type for OAuth Secured Authorization Requests (JAR).
 	// Reference: RFC 9101, Section 10.1 & IANA Media Types Registry
 	MediaTypeOAuthAuthzReqJWT = rfc9101.MediaTypeOAuthAuthzReqJWT
+
+	// MediaTypeSCIMJSON is the MIME type for SCIM 2.0 JSON payloads.
+	// Reference: RFC 7644, Section 8.1 & IANA Media Types Registry
+	MediaTypeSCIMJSON = rfc7644.MediaTypeSCIMJSON
 )
